@@ -1,0 +1,298 @@
+package com.example.feature.receive
+
+import android.app.Activity
+import android.net.Uri
+import android.view.WindowManager
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import com.example.R
+import com.example.core.domain.Formatters
+import com.example.core.domain.IncomingOffer
+import com.example.core.network.NetworkUtils
+import com.example.core.ui.components.TsBadge
+import com.example.core.ui.components.TsBadgeVariant
+import com.example.core.ui.components.TsButton
+import com.example.core.ui.components.TsButtonKind
+import com.example.core.ui.components.TsCard
+import com.example.core.ui.components.TsHeader
+import com.example.core.ui.components.TsIconTile
+import com.example.core.ui.components.TsList
+import com.example.core.ui.components.TsRow
+import com.example.core.ui.components.TsScreenFrame
+import com.example.core.ui.components.TsSectionHeader
+import com.example.core.ui.components.TsSkeletonBox
+import com.example.core.ui.components.TsSkeletonRow
+import com.example.core.ui.theme.LocalTsColors
+import com.example.core.ui.theme.LocalTsType
+import com.example.core.ui.theme.TsFailedRed
+
+@Composable
+fun ReceiveScreen(
+    incomingOffer: IncomingOffer?,
+    saveFolderLabel: String,
+    onStartListening: () -> Unit,
+    onStopListening: () -> Unit,
+    onChangeSaveFolder: (Uri) -> Unit,
+    onDecline: () -> Unit,
+    onAccept: () -> Unit,
+    onBack: () -> Unit
+) {
+    val c = LocalTsColors.current
+    val t = LocalTsType.current
+    val context = LocalContext.current
+
+    // Keep screen awake while waiting for incoming files (PRD 5.10)
+    DisposableEffect(Unit) {
+        val window = (context as? Activity)?.window
+        window?.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        onStartListening()
+        onDispose {
+            window?.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            onStopListening()
+        }
+    }
+
+    BackHandler {
+        if (incomingOffer != null) onDecline() else onBack()
+    }
+
+    val folderLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocumentTree()
+    ) { uri ->
+        if (uri != null) onChangeSaveFolder(uri)
+    }
+
+    if (incomingOffer == null) {
+        // Waiting state
+        TsScreenFrame {
+            TsHeader(
+                title = stringResource(R.string.receive_title),
+                onBack = onBack
+            )
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+                    .navigationBarsPadding()
+                    .padding(start = 18.dp, end = 18.dp, top = 4.dp, bottom = 14.dp)
+            ) {
+                TsCard(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 16.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        TsSkeletonBox(modifier = Modifier.size(44.dp), radius = 14.dp)
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            TsSkeletonBox(
+                                modifier = Modifier
+                                    .fillMaxWidth(0.60f)
+                                    .height(13.dp),
+                                radius = 8.dp
+                            )
+                            TsSkeletonBox(
+                                modifier = Modifier
+                                    .fillMaxWidth(0.40f)
+                                    .height(10.dp),
+                                radius = 8.dp
+                            )
+                        }
+                    }
+                }
+
+                TsSectionHeader(
+                    title = stringResource(R.string.section_files),
+                    hint = stringResource(R.string.receive_waiting_hint)
+                )
+
+                TsList {
+                    TsSkeletonRow(showDivider = true)
+                    TsSkeletonRow(showDivider = true)
+                    TsSkeletonRow(showDivider = false)
+                }
+
+                Text(
+                    text = stringResource(R.string.receive_keep_open),
+                    style = t.caption,
+                    color = c.on2,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 14.dp)
+                )
+            }
+        }
+    } else {
+        // Incoming offer state
+        val sortedBySize = remember(incomingOffer.offerId) {
+            incomingOffer.files.sortedByDescending { it.bytes }
+        }
+        val topTwo = sortedBySize.take(2)
+        val remaining = sortedBySize.drop(2)
+        val availableBytes = remember(incomingOffer.offerId) { NetworkUtils.getAvailableStorageBytes() }
+        val deficitBytes = (incomingOffer.totalBytes - availableBytes).coerceAtLeast(0L)
+        val hasEnoughSpace = deficitBytes == 0L
+
+        TsScreenFrame {
+            TsHeader(
+                title = stringResource(R.string.receive_incoming_title),
+                onBack = onDecline
+            )
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+                    .padding(start = 18.dp, end = 18.dp, top = 4.dp, bottom = 14.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                TsBadge(
+                    iconRes = R.drawable.ic_ts_down,
+                    iconSize = 34.dp,
+                    variant = TsBadgeVariant.Tonal
+                )
+                Text(
+                    text = pluralStringResource(
+                        R.plurals.receive_wants_to_send,
+                        incomingOffer.files.size,
+                        incomingOffer.senderName,
+                        incomingOffer.files.size
+                    ),
+                    style = t.titleIncoming,
+                    color = c.on,
+                    textAlign = TextAlign.Center
+                )
+                Text(
+                    text = stringResource(
+                        R.string.receive_total_size,
+                        Formatters.formatBytes(incomingOffer.totalBytes)
+                    ),
+                    style = t.caption,
+                    color = c.on2,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.padding(top = 4.dp, bottom = 16.dp)
+                )
+
+                TsList {
+                    topTwo.forEachIndexed { idx, file ->
+                        TsRow(
+                            iconRes = Formatters.iconResForKind(file.kind),
+                            title = file.name,
+                            subtitle = Formatters.formatBytes(file.bytes),
+                            showDivider = idx < topTwo.lastIndex || remaining.isNotEmpty(),
+                            riseIndex = idx
+                        )
+                    }
+                    if (remaining.isNotEmpty()) {
+                        TsRow(
+                            iconRes = R.drawable.ic_ts_file,
+                            title = stringResource(R.string.receive_and_more, remaining.size),
+                            subtitle = Formatters.formatBytes(remaining.sumOf { it.bytes }),
+                            showDivider = false,
+                            riseIndex = topTwo.size
+                        )
+                    }
+                }
+
+                TsCard(
+                    modifier = Modifier.fillMaxWidth(),
+                    onClick = { folderLauncher.launch(null) },
+                    testTag = "receive_save_folder_card"
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        TsIconTile(iconRes = R.drawable.ic_ts_folder)
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = stringResource(R.string.receive_save_to),
+                                style = t.cardTitle,
+                                color = c.on
+                            )
+                            Text(
+                                text = saveFolderLabel,
+                                style = t.caption,
+                                color = c.on2
+                            )
+                        }
+                        Text(
+                            text = stringResource(R.string.action_change),
+                            style = t.caption,
+                            color = c.on2
+                        )
+                    }
+                }
+
+                if (!hasEnoughSpace) {
+                    Spacer(Modifier.height(12.dp))
+                    Text(
+                        text = stringResource(
+                            R.string.receive_not_enough_space,
+                            Formatters.formatBytes(deficitBytes)
+                        ),
+                        style = t.caption,
+                        color = TsFailedRed,
+                        textAlign = TextAlign.Center
+                    )
+                }
+            }
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .navigationBarsPadding()
+                    .padding(start = 18.dp, end = 18.dp, top = 10.dp, bottom = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                TsButton(
+                    text = stringResource(R.string.action_decline),
+                    kind = TsButtonKind.Outline,
+                    onClick = onDecline,
+                    modifier = Modifier.weight(1f),
+                    testTag = "receive_decline_button"
+                )
+                TsButton(
+                    text = stringResource(R.string.action_accept),
+                    kind = TsButtonKind.Primary,
+                    onClick = onAccept,
+                    enabled = hasEnoughSpace,
+                    modifier = Modifier.weight(1f),
+                    testTag = "receive_accept_button"
+                )
+            }
+        }
+    }
+}

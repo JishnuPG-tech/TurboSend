@@ -176,23 +176,12 @@ fun HomeScreen(
                 )
             }
 
-            if (transferMode == com.example.core.datastore.TransferMode.WIFI_DIRECT_5GHZ) {
-                TsSectionHeader(title = "Wi-Fi Direct 5GHz Active")
-                TsList {
-                    TsRow(
-                        iconRes = R.drawable.ic_ts_wifi,
-                        title = "Wi-Fi Direct P2P Link",
-                        subtitle = "Send displays a 5GHz QR code. Receive scans QR code to connect.",
-                        showDivider = false
-                    )
-                }
-            } else {
-                val nearbyHint = when {
-                    !isWifiAvailable || !nearbyPermGranted -> null
-                    peers.isNotEmpty() -> null
-                    timedOutEmpty -> stringResource(R.string.hint_no_one_yet)
-                    else -> stringResource(R.string.hint_looking_quietly)
-                }
+            val nearbyHint = when {
+                !isWifiAvailable || !nearbyPermGranted -> null
+                peers.isNotEmpty() -> null
+                timedOutEmpty -> stringResource(R.string.hint_no_one_yet)
+                else -> stringResource(R.string.hint_looking_quietly)
+            }
                 TsSectionHeader(
                     title = stringResource(R.string.section_nearby),
                     hint = nearbyHint
@@ -271,7 +260,6 @@ fun HomeScreen(
                         }
                     }
                 }
-            }
 
             TsSectionHeader(
                 title = stringResource(R.string.section_share_link),

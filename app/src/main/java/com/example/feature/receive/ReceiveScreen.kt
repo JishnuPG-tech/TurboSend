@@ -112,80 +112,58 @@ fun ReceiveScreen(
                     .navigationBarsPadding()
                     .padding(start = 18.dp, end = 18.dp, top = 4.dp, bottom = 14.dp)
             ) {
-                if (transferMode == TransferMode.HOTSPOT_5GHZ) {
-                    if (!isHotspotOn) {
-                        SystemRequirementCard(
-                            title = "Hotspot Disabled",
-                            description = "Hotspot mode requires Hotspot enabled to receive files.",
-                            actionLabel = "Open Hotspot Settings",
-                            onAction = {
-                                runCatching { context.startActivity(Intent(Settings.ACTION_WIRELESS_SETTINGS)) }
-                            },
-                            modifier = Modifier.padding(bottom = 16.dp)
-                        )
-                    }
-
-                    TsCard(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(bottom = 16.dp)
-                    ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp)
-                        ) {
-                            TsSkeletonBox(modifier = Modifier.size(44.dp), radius = 14.dp)
-                            Column(
-                                modifier = Modifier.weight(1f),
-                                verticalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                TsSkeletonBox(
-                                    modifier = Modifier
-                                        .fillMaxWidth(0.60f)
-                                        .height(13.dp),
-                                    radius = 8.dp
-                                )
-                                TsSkeletonBox(
-                                    modifier = Modifier
-                                        .fillMaxWidth(0.40f)
-                                        .height(10.dp),
-                                    radius = 8.dp
-                                )
-                            }
-                        }
-                    }
-
-                    TsSectionHeader(
-                        title = stringResource(R.string.section_files),
-                        hint = stringResource(R.string.receive_waiting_hint)
-                    )
-
-                    TsList {
-                        TsSkeletonRow(showDivider = true)
-                        TsSkeletonRow(showDivider = true)
-                        TsSkeletonRow(showDivider = false)
-                    }
-                } else {
-                    if (!isWifiOn || !isLocationOn) {
-                        val title = if (!isWifiOn) "Wi-Fi Disabled" else "Location Disabled"
-                        val desc = if (!isWifiOn) "Wi-Fi Direct requires Wi-Fi enabled." else "Wi-Fi Direct requires Location services enabled."
-                        val action = if (!isWifiOn) Settings.ACTION_WIFI_SETTINGS else Settings.ACTION_LOCATION_SOURCE_SETTINGS
-                        SystemRequirementCard(
-                            title = title,
-                            description = desc,
-                            actionLabel = "Turn On",
-                            onAction = {
-                                runCatching { context.startActivity(Intent(action)) }
-                            },
-                            modifier = Modifier.padding(bottom = 16.dp)
-                        )
-                    }
-
-                    QrScannerView(
-                        onQrScanned = onQrScanned,
+                if (!isHotspotOn) {
+                    SystemRequirementCard(
+                        title = "Hotspot Disabled",
+                        description = "Hotspot mode requires Hotspot enabled to receive files.",
+                        actionLabel = "Open Hotspot Settings",
+                        onAction = {
+                            runCatching { context.startActivity(Intent(Settings.ACTION_WIRELESS_SETTINGS)) }
+                        },
                         modifier = Modifier.padding(bottom = 16.dp)
                     )
+                }
+
+                TsCard(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 16.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        TsSkeletonBox(modifier = Modifier.size(44.dp), radius = 14.dp)
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            TsSkeletonBox(
+                                modifier = Modifier
+                                    .fillMaxWidth(0.60f)
+                                    .height(13.dp),
+                                radius = 8.dp
+                            )
+                            TsSkeletonBox(
+                                modifier = Modifier
+                                    .fillMaxWidth(0.40f)
+                                    .height(10.dp),
+                                radius = 8.dp
+                            )
+                        }
+                    }
+                }
+
+                TsSectionHeader(
+                    title = stringResource(R.string.section_files),
+                    hint = stringResource(R.string.receive_waiting_hint)
+                )
+
+                TsList {
+                    TsSkeletonRow(showDivider = true)
+                    TsSkeletonRow(showDivider = true)
+                    TsSkeletonRow(showDivider = false)
                 }
 
                 Text(

@@ -113,29 +113,17 @@ fun SettingsScreen(
             )
 
             TsSectionHeader(title = stringResource(R.string.section_transfers))
-            val isP2pSupported = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
-            val modeLabels = listOf("Hotspot 5GHz", if (isP2pSupported) "Wi-Fi Direct 5GHz" else "Wi-Fi Direct (N/A)")
-            TsSegmented(
-                items = modeLabels,
-                selectedIndex = if (settings.transferMode == TransferMode.HOTSPOT_5GHZ || !isP2pSupported) 0 else 1,
-                onSelect = { idx ->
-                    if (idx == 1 && !isP2pSupported) return@TsSegmented
-                    val mode = if (idx == 0) TransferMode.HOTSPOT_5GHZ else TransferMode.WIFI_DIRECT_5GHZ
-                    onTransferModeChange(mode)
-                },
-                modifier = Modifier.padding(bottom = 6.dp),
-                tagPrefix = "settings_transfer_mode"
-            )
-            Text(
-                text = when {
-                    !isP2pSupported -> "Wi-Fi Direct requires Android 10+. Hotspot mode is active."
-                    settings.transferMode == TransferMode.HOTSPOT_5GHZ -> "Hotspot 5GHz: No QR code scanner needed. Prompts to turn on hotspot if disabled."
-                    else -> "Wi-Fi Direct 5GHz: Displays QR Code on Send and launches Camera Scanner on Receive. Prompts to enable Wi-Fi & Location."
-                },
-                style = t.caption,
-                color = c.on2,
-                modifier = Modifier.padding(bottom = 14.dp)
-            )
+            TsList(modifier = Modifier.padding(bottom = 14.dp)) {
+                TsRow(
+                    iconRes = R.drawable.ic_ts_wifi,
+                    title = "Transfer Connection",
+                    subtitle = "Wi-Fi Hotspot 5GHz (High-Speed)",
+                    showDivider = false,
+                    trailing = {
+                        com.example.core.ui.components.TsPill(text = "Active", kind = com.example.core.ui.components.TsPillKind.Green)
+                    }
+                )
+            }
             TsList {
                 TsRow(
                     iconRes = R.drawable.ic_ts_wifi,

@@ -56,7 +56,6 @@ import kotlinx.serialization.Serializable
 @Serializable data object NameRoute
 @Serializable data object PermissionsRoute
 @Serializable data object HomeRoute
-@Serializable data class PreflightRoute(val flowKind: String)
 @Serializable data object PickRoute
 @Serializable data object ScanRoute
 @Serializable data object ConnectedRoute
@@ -251,19 +250,11 @@ private fun TurboSendNavGraph(
                 onRefreshWifi = viewModel::refreshWifi,
                 onSendClick = {
                     viewModel.startFreshSendFlow()
-                    if (settings.transferMode == com.example.core.datastore.TransferMode.WIFI_DIRECT_5GHZ) {
-                        navController.navigate(PreflightRoute("send"))
-                    } else {
-                        navController.navigate(PickRoute)
-                    }
+                    navController.navigate(PickRoute)
                 },
                 onReceiveClick = {
                     viewModel.startFreshReceiveFlow()
-                    if (settings.transferMode == com.example.core.datastore.TransferMode.WIFI_DIRECT_5GHZ) {
-                        navController.navigate(PreflightRoute("receive"))
-                    } else {
-                        navController.navigate(ReceiveRoute)
-                    }
+                    navController.navigate(ReceiveRoute)
                 },
                 onPeerClick = { peer ->
                     viewModel.selectTargetPeer(peer)
@@ -278,28 +269,6 @@ private fun TurboSendNavGraph(
                     }
                 },
                 onSelectTab = ::navigateBottomTab
-            )
-        }
-
-        composable<PreflightRoute> { backStackEntry ->
-            val route = backStackEntry.toRoute<PreflightRoute>()
-            val flowKind = route.flowKind
-            val role = if (flowKind == "receive") com.example.core.ui.components.PreflightRole.Receive else com.example.core.ui.components.PreflightRole.Send
-            PreflightScreen(
-                mode = settings.transferMode,
-                role = role,
-                onPreflightSatisfied = {
-                    if (flowKind == "receive") {
-                        navController.navigate(ReceiveRoute) {
-                            popUpTo(HomeRoute)
-                        }
-                    } else {
-                        navController.navigate(PickRoute) {
-                            popUpTo(HomeRoute)
-                        }
-                    }
-                },
-                onBack = { goHomeClearingStack() }
             )
         }
 

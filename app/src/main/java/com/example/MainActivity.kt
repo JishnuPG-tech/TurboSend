@@ -158,6 +158,10 @@ private fun TurboSendNavGraph(
     val historyRecords by viewModel.historyRecords.collectAsStateWithLifecycle()
     val historyFilter by viewModel.historyFilter.collectAsStateWithLifecycle()
     val webShareState by viewModel.webShareState.collectAsStateWithLifecycle()
+    val isWifiOn by viewModel.isWifiOn.collectAsStateWithLifecycle()
+    val isLocationOn by viewModel.isLocationOn.collectAsStateWithLifecycle()
+    val isHotspotOn by viewModel.isHotspotOn.collectAsStateWithLifecycle()
+    val qrPayload by viewModel.wifiDirectQrPayload.collectAsStateWithLifecycle()
 
     val reduced = LocalReducedMotion.current
     val slideOffsetPx = with(LocalDensity.current) { 24.dp.roundToPx() }
@@ -320,6 +324,12 @@ private fun TurboSendNavGraph(
                 isWifiAvailable = isWifiAvailable,
                 timedOutEmpty = discoveryTimedOut,
                 offerStatuses = peerOfferStatus,
+                transferMode = settings.transferMode,
+                isWifiOn = isWifiOn,
+                isLocationOn = isLocationOn,
+                isHotspotOn = isHotspotOn,
+                qrPayload = qrPayload,
+                onRefreshConnectivity = viewModel::refreshSystemConnectivityState,
                 onStartDiscovery = viewModel::startDiscovery,
                 onStopDiscovery = viewModel::stopDiscovery,
                 onPeerSelected = { peer ->
@@ -346,6 +356,20 @@ private fun TurboSendNavGraph(
             ReceiveScreen(
                 incomingOffer = incomingOffer,
                 saveFolderLabel = settings.saveFolderLabel,
+                transferMode = settings.transferMode,
+                isWifiOn = isWifiOn,
+                isLocationOn = isLocationOn,
+                isHotspotOn = isHotspotOn,
+                onRefreshConnectivity = viewModel::refreshSystemConnectivityState,
+                onQrScanned = { raw ->
+                    viewModel.connectViaQrPayload(raw) { peer ->
+                        viewModel.sendToPeer(peer) { sessionId ->
+                            navController.navigate(TransferRoute(sessionId)) {
+                                popUpTo(HomeRoute)
+                            }
+                        }
+                    }
+                },
                 onStartListening = {
                     viewModel.setReceiveVisible(true)
                     viewModel.startDiscovery()

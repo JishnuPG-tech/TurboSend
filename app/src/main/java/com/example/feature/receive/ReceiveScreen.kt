@@ -28,6 +28,14 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import android.content.Intent
+import android.provider.Settings
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import com.example.core.datastore.TransferMode
+import com.example.core.ui.components.QrScannerDialog
+import com.example.core.ui.components.SystemRequirementCard
 import com.example.R
 import com.example.core.domain.Formatters
 import com.example.core.domain.IncomingOffer
@@ -53,6 +61,12 @@ import com.example.core.ui.theme.TsFailedRed
 fun ReceiveScreen(
     incomingOffer: IncomingOffer?,
     saveFolderLabel: String,
+    transferMode: TransferMode = TransferMode.HOTSPOT_5GHZ,
+    isWifiOn: Boolean = true,
+    isLocationOn: Boolean = true,
+    isHotspotOn: Boolean = true,
+    onRefreshConnectivity: () -> Unit = {},
+    onQrScanned: (String) -> Unit = {},
     onStartListening: () -> Unit,
     onStopListening: () -> Unit,
     onChangeSaveFolder: (Uri) -> Unit,
@@ -63,16 +77,28 @@ fun ReceiveScreen(
     val c = LocalTsColors.current
     val t = LocalTsType.current
     val context = LocalContext.current
+    var showScanner by remember { mutableStateOf(false) }
 
     // Keep screen awake while waiting for incoming files (PRD 5.10)
     DisposableEffect(Unit) {
         val window = (context as? Activity)?.window
         window?.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        onRefreshConnectivity()
         onStartListening()
         onDispose {
             window?.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
             onStopListening()
         }
+    }
+
+    if (showScanner) {
+        QrScannerDialog(
+            onDismiss = { showScanner = false },
+            onQrScanned = { raw ->
+                showScanner = false
+                onQrScanned(raw)
+            }
+        )
     }
 
     BackHandler {
@@ -100,6 +126,44 @@ fun ReceiveScreen(
                     .navigationBarsPadding()
                     .padding(start = 18.dp, end = 18.dp, top = 4.dp, bottom = 14.dp)
             ) {
+                if (transferMode == TransferMode.HOTSPOT_5GHZ) {
+                    if (!isHotspotOn) {
+                        SystemRequirementCard(
+                            title = "Hotspot Disabled",
+                            description = "Hotspot mode requires Hotspot enabled to receive files.",
+                            actionLabel = "Open Hotspot Settings",
+                            onAction = {
+                                runCatching { context.startActivity(Intent(Settings.ACTION_WIRELESS_SETTINGS)) }
+                            },
+                            modifier = Modifier.padding(bottom = 16.dp)
+                        )
+                    }
+                } else {
+                    if (!isWifiOn || !isLocationOn) {
+                        val title = if (!isWifiOn) "Wi-Fi Disabled" else "Location Disabled"
+                        val desc = if (!isWifiOn) "Wi-Fi Direct requires Wi-Fi enabled." else "Wi-Fi Direct requires Location services enabled."
+                        val action = if (!isWifiOn) Settings.ACTION_WIFI_SETTINGS else Settings.ACTION_LOCATION_SOURCE_SETTINGS
+                        SystemRequirementCard(
+                            title = title,
+                            description = desc,
+                            actionLabel = "Turn On",
+                            onAction = {
+                                runCatching { context.startActivity(Intent(action)) }
+                            },
+                            modifier = Modifier.padding(bottom = 16.dp)
+                        )
+                    }
+
+                    TsButton(
+                        text = "Scan Sender QR Code",
+                        kind = TsButtonKind.Primary,
+                        leadingIcon = R.drawable.ic_ts_send,
+                        onClick = { showScanner = true },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(bottom = 16.dp)
+                    )
+                }
                 TsCard(
                     modifier = Modifier
                         .fillMaxWidth()

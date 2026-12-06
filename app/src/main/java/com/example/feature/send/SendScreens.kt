@@ -34,8 +34,11 @@ import com.example.PickTab
 import com.example.PickUiState
 import com.example.R
 import com.example.core.data.PeerOfferStatus
+import com.example.core.datastore.TransferMode
 import com.example.core.domain.Formatters
 import com.example.core.domain.Peer
+import com.example.core.ui.components.QrCodeView
+import com.example.core.ui.components.SystemRequirementCard
 import com.example.core.ui.components.TsBasket
 import com.example.core.ui.components.TsCard
 import com.example.core.ui.components.TsChips
@@ -207,6 +210,12 @@ fun ScanScreen(
     isWifiAvailable: Boolean,
     timedOutEmpty: Boolean,
     offerStatuses: Map<String, PeerOfferStatus>,
+    transferMode: TransferMode = TransferMode.HOTSPOT_5GHZ,
+    isWifiOn: Boolean = true,
+    isLocationOn: Boolean = true,
+    isHotspotOn: Boolean = true,
+    qrPayload: String? = null,
+    onRefreshConnectivity: () -> Unit = {},
     onStartDiscovery: () -> Unit,
     onStopDiscovery: () -> Unit,
     onPeerSelected: (Peer) -> Unit,
@@ -217,6 +226,7 @@ fun ScanScreen(
     val context = LocalContext.current
 
     DisposableEffect(Unit) {
+        onRefreshConnectivity()
         onStartDiscovery()
         onDispose { onStopDiscovery() }
     }
@@ -257,6 +267,64 @@ fun ScanScreen(
                             style = t.caption,
                             color = c.on2
                         )
+                    }
+                }
+            }
+
+            if (transferMode == TransferMode.HOTSPOT_5GHZ) {
+                if (!isHotspotOn) {
+                    SystemRequirementCard(
+                        title = "Hotspot Disabled",
+                        description = "Hotspot mode requires Hotspot enabled. Please turn on Hotspot and set band to 5GHz.",
+                        actionLabel = "Open Hotspot Settings",
+                        onAction = {
+                            runCatching { context.startActivity(Intent(Settings.ACTION_WIRELESS_SETTINGS)) }
+                        },
+                        modifier = Modifier.padding(bottom = 16.dp)
+                    )
+                }
+            } else {
+                if (!isWifiOn || !isLocationOn) {
+                    val title = if (!isWifiOn) "Wi-Fi Disabled" else "Location Disabled"
+                    val desc = if (!isWifiOn) "Wi-Fi Direct requires Wi-Fi enabled." else "Wi-Fi Direct requires Location services enabled."
+                    val action = if (!isWifiOn) Settings.ACTION_WIFI_SETTINGS else Settings.ACTION_LOCATION_SOURCE_SETTINGS
+                    SystemRequirementCard(
+                        title = title,
+                        description = desc,
+                        actionLabel = "Turn On",
+                        onAction = {
+                            runCatching { context.startActivity(Intent(action)) }
+                        },
+                        modifier = Modifier.padding(bottom = 16.dp)
+                    )
+                }
+
+                if (!qrPayload.isNullOrBlank()) {
+                    TsCard(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(bottom = 16.dp)
+                    ) {
+                        Column(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Text(
+                                text = "Wi-Fi Direct 5GHz QR Code",
+                                style = t.cardTitleStrong,
+                                color = c.on
+                            )
+                            QrCodeView(
+                                content = qrPayload,
+                                size = 180.dp
+                            )
+                            Text(
+                                text = "Scan this QR code from the receiving phone to connect directly.",
+                                style = t.caption,
+                                color = c.on2
+                            )
+                        }
                     }
                 }
             }

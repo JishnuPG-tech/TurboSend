@@ -183,6 +183,16 @@ class TransferCoordinator(
         }
     }
 
+    fun getWifiDirectQrPayload(selfName: String): String? {
+        val port = server.boundPort.takeIf { it > 0 } ?: TransferProtocolServer.DEFAULT_PORT
+        val fp = tlsManager.getFingerprint()
+        return directLinkManager.createQrPayload(selfName, port, fp)
+    }
+
+    fun connectToWifiDirectGroup(ssid: String, pass: String, onConnected: () -> Unit) {
+        directLinkManager.connectTo5GhzGroup(ssid, pass, onConnected)
+    }
+
     fun setReceiveScreenVisible(visible: Boolean) {
         receiveScreenActive = visible
         if (visible) {

@@ -71,6 +71,32 @@ object NetworkUtils {
         return getLocalLanIpv4Address() != null
     }
 
+    fun isWifiEnabled(context: Context): Boolean {
+        val wm = context.applicationContext.getSystemService(Context.WIFI_SERVICE) as? android.net.wifi.WifiManager
+        return wm?.isWifiEnabled == true
+    }
+
+    fun isLocationEnabled(context: Context): Boolean {
+        val lm = context.getSystemService(Context.LOCATION_SERVICE) as? android.location.LocationManager ?: return false
+        val gpsOn = runCatching { lm.isProviderEnabled(android.location.LocationManager.GPS_PROVIDER) }.getOrDefault(false)
+        val networkOn = runCatching { lm.isProviderEnabled(android.location.LocationManager.NETWORK_PROVIDER) }.getOrDefault(false)
+        return gpsOn || networkOn
+    }
+
+    fun isHotspotActive(context: Context): Boolean {
+        if (getLocalLanIpv4Address() != null) {
+            val interfaces = runCatching { NetworkInterface.getNetworkInterfaces()?.toList().orEmpty() }.getOrDefault(emptyList())
+            for (ni in interfaces) {
+                if (!ni.isUp || ni.isLoopback) continue
+                val name = ni.name.lowercase(Locale.ROOT)
+                if (name.startsWith("ap") || name.startsWith("swlan") || name.startsWith("wlan1") || name.startsWith("p2p")) {
+                    return true
+                }
+            }
+        }
+        return getLocalLanIpv4Address() != null
+    }
+
     fun getAvailableStorageBytes(): Long {
         return runCatching {
             val stat = StatFs(Environment.getExternalStorageDirectory().path)

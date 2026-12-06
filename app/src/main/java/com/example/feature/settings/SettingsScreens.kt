@@ -113,6 +113,27 @@ fun SettingsScreen(
             )
 
             TsSectionHeader(title = stringResource(R.string.section_transfers))
+            val modeLabels = listOf("Hotspot 5GHz", "Wi-Fi Direct 5GHz")
+            TsSegmented(
+                items = modeLabels,
+                selectedIndex = if (settings.transferMode == TransferMode.HOTSPOT_5GHZ) 0 else 1,
+                onSelect = { idx ->
+                    val mode = if (idx == 0) TransferMode.HOTSPOT_5GHZ else TransferMode.WIFI_DIRECT_5GHZ
+                    onTransferModeChange(mode)
+                },
+                modifier = Modifier.padding(bottom = 6.dp),
+                tagPrefix = "settings_transfer_mode"
+            )
+            Text(
+                text = if (settings.transferMode == TransferMode.HOTSPOT_5GHZ) {
+                    "Hotspot 5GHz: No QR code scanner needed. Prompts to turn on hotspot if disabled."
+                } else {
+                    "Wi-Fi Direct 5GHz: Displays QR Code on Send and launches Camera Scanner on Receive. Prompts to enable Wi-Fi & Location."
+                },
+                style = t.caption,
+                color = c.on2,
+                modifier = Modifier.padding(bottom = 14.dp)
+            )
             TsList {
                 TsRow(
                     iconRes = R.drawable.ic_ts_wifi,

@@ -109,6 +109,11 @@ class TurboSendViewModel(application: Application) : AndroidViewModel(applicatio
     private val _historyFilter = MutableStateFlow(HistoryFilter.All)
     val historyFilter: StateFlow<HistoryFilter> = _historyFilter.asStateFlow()
 
+    val isWifiOn = MutableStateFlow(true)
+    val isLocationOn = MutableStateFlow(true)
+    val isHotspotOn = MutableStateFlow(true)
+    val wifiDirectQrPayload = MutableStateFlow<String?>(null)
+
     // Track user-picked URIs from system document & photo pickers for current session
     private val sessionAddedFiles = MutableStateFlow<List<SharedItem>>(emptyList())
     private val sessionAddedMedia = MutableStateFlow<List<SharedItem>>(emptyList())
@@ -328,6 +333,38 @@ class TurboSendViewModel(application: Application) : AndroidViewModel(applicatio
 
     fun refreshWifi() {
         app.discoveryManager.refreshWifiState()
+        refreshSystemConnectivityState()
+    }
+
+    fun refreshSystemConnectivityState() {
+        val context = app.applicationContext
+        isWifiOn.value = com.example.core.network.NetworkUtils.isWifiEnabled(context)
+        isLocationOn.value = com.example.core.network.NetworkUtils.isLocationEnabled(context)
+        isHotspotOn.value = com.example.core.network.NetworkUtils.isHotspotActive(context)
+        if (settings.value.transferMode == com.example.core.datastore.TransferMode.WIFI_DIRECT_5GHZ) {
+            wifiDirectQrPayload.value = coordinator.getWifiDirectQrPayload(settings.value.displayName)
+        } else {
+            wifiDirectQrPayload.value = null
+        }
+    }
+
+    fun connectViaQrPayload(payloadJson: String, onConnected: (Peer) -> Unit) {
+        val payload = com.example.core.network.WifiDirectQrPayload.fromJson(payloadJson) ?: return
+        coordinator.connectToWifiDirectGroup(payload.ssid, payload.pass) {
+            val peer = Peer(
+                id = "p2p-${payload.name}",
+                name = payload.name,
+                type = com.example.core.domain.DeviceType.Phone,
+                addresses = listOf(payload.ip),
+                port = payload.port,
+                fingerprint = payload.fp,
+                fastLink = true
+            )
+            viewModelScope.launch(kotlinx.coroutines.Dispatchers.Main) {
+                _targetPeer.value = peer
+                onConnected(peer)
+            }
+        }
     }
 
     fun setReceiveVisible(visible: Boolean) {

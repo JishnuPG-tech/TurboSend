@@ -17,6 +17,28 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
+
+@Serializable
+data class WifiDirectQrPayload(
+    val ssid: String,
+    val pass: String,
+    val ip: String = "192.168.49.1",
+    val port: Int = 53317,
+    val fp: String = "",
+    val name: String = "Device"
+) {
+    fun toJson(): String = runCatching { Json.encodeToString(this) }.getOrDefault("")
+
+    companion object {
+        fun fromJson(raw: String): WifiDirectQrPayload? = runCatching {
+            Json { ignoreUnknownKeys = true }.decodeFromString<WifiDirectQrPayload>(raw)
+        }.getOrNull()
+    }
+}
+
 sealed interface DirectLinkState {
     data object Idle : DirectLinkState
     data class Active5GhzGroup(val ssid: String?, val passphrase: String?) : DirectLinkState
@@ -129,6 +151,36 @@ class DirectLinkManager(private val context: Context) {
         )
         } catch (t: Throwable) {
             _state.value = DirectLinkState.Error(t.message ?: "Permission required for Hotspot")
+        }
+    }
+
+    fun createQrPayload(selfName: String, port: Int, fingerprint: String): String? {
+        val st = state.value
+        val ip = NetworkUtils.getLocalLanIpv4Address() ?: "192.168.49.1"
+        return when (st) {
+            is DirectLinkState.Active5GhzGroup -> {
+                val ssid = st.ssid ?: return null
+                val pass = st.passphrase ?: ""
+                WifiDirectQrPayload(
+                    ssid = ssid,
+                    pass = pass,
+                    ip = ip,
+                    port = port,
+                    fp = fingerprint,
+                    name = selfName
+                ).toJson()
+            }
+            is DirectLinkState.ActiveHotspot -> {
+                WifiDirectQrPayload(
+                    ssid = st.ssid,
+                    pass = st.passphrase,
+                    ip = ip,
+                    port = port,
+                    fp = fingerprint,
+                    name = selfName
+                ).toJson()
+            }
+            else -> null
         }
     }
 

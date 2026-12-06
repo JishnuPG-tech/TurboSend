@@ -812,3 +812,58 @@ fun TsBottomBar(
         }
     }
 }
+
+@Composable
+fun SystemRequirementCard(
+    title: String,
+    description: String,
+    actionLabel: String,
+    onAction: () -> Unit,
+    modifier: Modifier = Modifier,
+    @DrawableRes iconRes: Int = R.drawable.ic_ts_wifi
+) {
+    val c = LocalTsColors.current
+    val t = LocalTsType.current
+    val shape = RoundedCornerShape(16.dp)
+
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(c.s1)
+            .border(1.dp, c.line, shape)
+            .padding(16.dp)
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                TsIconTile(iconRes = iconRes)
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = title,
+                        style = t.cardTitleStrong,
+                        color = c.on
+                    )
+                    Text(
+                        text = description,
+                        style = t.caption,
+                        color = c.on2
+                    )
+                }
+            }
+            TsButton(
+                text = actionLabel,
+                kind = TsButtonKind.Primary,
+                onClick = onAction,
+                compact = true,
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
+    }
+}

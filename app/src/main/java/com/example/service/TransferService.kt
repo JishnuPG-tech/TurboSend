@@ -103,6 +103,7 @@ class TransferService : Service() {
 
         if (observeJob == null) {
             observeJob = scope.launch {
+                var lastNotifMs = 0L
                 app.coordinator.activeTransfer.collectLatest { state ->
                     if (state == null) {
                         stopSelfClean()
@@ -115,8 +116,12 @@ class TransferService : Service() {
                         }
                         stopSelfClean()
                     } else {
-                        val nm = getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
-                        nm?.notify(NOTIF_ID_PROGRESS, buildProgressNotification(state))
+                        val now = System.currentTimeMillis()
+                        if (now - lastNotifMs >= 500L) {
+                            lastNotifMs = now
+                            val nm = getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
+                            nm?.notify(NOTIF_ID_PROGRESS, buildProgressNotification(state))
+                        }
                     }
                 }
             }

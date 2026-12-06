@@ -36,7 +36,9 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -57,7 +59,9 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -632,10 +636,25 @@ fun TsTextField(
         textAlign = if (small) TextAlign.Start else TextAlign.Center
     )
 
+    var textFieldValue by remember {
+        mutableStateOf(TextFieldValue(text = value, selection = TextRange(value.length)))
+    }
+    if (value != textFieldValue.text) {
+        textFieldValue = textFieldValue.copy(
+            text = value,
+            selection = TextRange(value.length)
+        )
+    }
+
     BasicTextField(
-        value = value,
+        value = textFieldValue,
         onValueChange = { incoming ->
-            val sanitized = incoming.replace("\n", "").take(maxLength)
+            val sanitized = incoming.text.replace("\n", "").take(maxLength)
+            val clampedSelection = TextRange(
+                incoming.selection.start.coerceIn(0, sanitized.length),
+                incoming.selection.end.coerceIn(0, sanitized.length)
+            )
+            textFieldValue = incoming.copy(text = sanitized, selection = clampedSelection)
             onValueChange(sanitized)
         },
         singleLine = true,

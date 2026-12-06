@@ -24,12 +24,20 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.Box
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -71,6 +79,7 @@ fun HomeScreen(
     displayName: String,
     peers: List<Peer>,
     isWifiAvailable: Boolean,
+    transferMode: com.example.core.datastore.TransferMode = com.example.core.datastore.TransferMode.HOTSPOT_5GHZ,
     timedOutEmpty: Boolean,
     onStartDiscovery: () -> Unit,
     onStopDiscovery: () -> Unit,
@@ -83,7 +92,19 @@ fun HomeScreen(
 ) {
     val c = LocalTsColors.current
     val t = LocalTsType.current
+    var showSendModeDialog by remember { mutableStateOf(false) }
+    var showReceiveWifiDialog by remember { mutableStateOf(false) }
+    var showWifiDirectPreflight by remember { mutableStateOf(false) }
+    var showWifiDirectQr by remember { mutableStateOf(false) }
+    var showQrScanner by remember { mutableStateOf(false) }
+    val cameraPermLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) showQrScanner = true
+    }
     val context = LocalContext.current
+    val directLinkManager = remember(context) { com.example.core.network.DirectLinkManager(context) }
+    val directState by directLinkManager.state.collectAsState()
 
     fun checkNearbyPerm(): Boolean = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
         ContextCompat.checkSelfPermission(
@@ -302,12 +323,301 @@ fun HomeScreen(
                     tint = c.on2
                 )
             }
+
+            TsSectionHeader(title = "Share with QR")
+            TsList(modifier = Modifier.padding(bottom = 14.dp)) {
+                TsRow(
+                    iconRes = R.drawable.ic_ts_wifi,
+                    title = "Scan to send or receive",
+                    subtitle = "Fast 5 GHz direct connection",
+                    showDivider = false,
+                    onClick = { showSendModeDialog = true }
+                )
+            }
         }
 
         TsBottomBar(
             selectedTab = TsBottomTab.Home,
             onSelect = onSelectTab
         )
+
+        if (showSendModeDialog) {
+            Dialog(
+                onDismissRequest = { showSendModeDialog = false },
+                properties = DialogProperties(usePlatformDefaultWidth = false)
+            ) {
+                Surface(
+                    shape = RoundedCornerShape(28.dp),
+                    color = c.s1,
+                    modifier = Modifier
+                        .fillMaxWidth(0.92f)
+                        .padding(vertical = 24.dp)
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(24.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Text(
+                            text = "Share with QR",
+                            style = t.appBar,
+                            color = c.on
+                        )
+                        TsList {
+                            TsRow(
+                                iconRes = R.drawable.ic_ts_send,
+                                title = "Send",
+                                subtitle = "Show QR code & pick files",
+                                showDivider = true,
+                                onClick = {
+                                    showSendModeDialog = false
+                                    val wm = context.applicationContext.getSystemService(android.content.Context.WIFI_SERVICE) as? android.net.wifi.WifiManager
+                                    val lm = context.applicationContext.getSystemService(android.content.Context.LOCATION_SERVICE) as? android.location.LocationManager
+                                    val wifiOn = wm?.isWifiEnabled == true
+                                    val locOn = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) lm?.isLocationEnabled == true else true
+                                    if (!wifiOn) {
+                                        val panel = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) Intent(Settings.Panel.ACTION_WIFI) else Intent(Settings.ACTION_WIFI_SETTINGS)
+                                        runCatching { context.startActivity(panel) }.onFailure { runCatching { context.startActivity(Intent(Settings.ACTION_WIFI_SETTINGS)) } }
+                                    } else if (!locOn) {
+                                        runCatching { context.startActivity(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS)) }
+                                    } else {
+                                        directLinkManager.start5GhzWifiDirectGroup()
+                                        showWifiDirectQr = true
+                                    }
+                                }
+                            )
+                            TsRow(
+                                iconRes = R.drawable.ic_ts_down,
+                                title = "Receive",
+                                subtitle = "Scan sender's QR code",
+                                showDivider = false,
+                                onClick = {
+                                    showSendModeDialog = false
+                                    val wm = context.applicationContext.getSystemService(android.content.Context.WIFI_SERVICE) as? android.net.wifi.WifiManager
+                                    val lm = context.applicationContext.getSystemService(android.content.Context.LOCATION_SERVICE) as? android.location.LocationManager
+                                    val wifiOn = wm?.isWifiEnabled == true
+                                    val locOn = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) lm?.isLocationEnabled == true else true
+                                    if (!wifiOn) {
+                                        val panel = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) Intent(Settings.Panel.ACTION_WIFI) else Intent(Settings.ACTION_WIFI_SETTINGS)
+                                        runCatching { context.startActivity(panel) }.onFailure { runCatching { context.startActivity(Intent(Settings.ACTION_WIFI_SETTINGS)) } }
+                                    } else if (!locOn) {
+                                        runCatching { context.startActivity(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS)) }
+                                    } else {
+                                        val hasCam = androidx.core.content.ContextCompat.checkSelfPermission(
+                                            context,
+                                            Manifest.permission.CAMERA
+                                        ) == PackageManager.PERMISSION_GRANTED
+                                        if (hasCam) showQrScanner = true else cameraPermLauncher.launch(Manifest.permission.CAMERA)
+                                    }
+                                }
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        if (showReceiveWifiDialog) {
+            Dialog(
+                onDismissRequest = { showReceiveWifiDialog = false },
+                properties = DialogProperties(usePlatformDefaultWidth = false)
+            ) {
+                Surface(
+                    shape = RoundedCornerShape(28.dp),
+                    color = c.s1,
+                    modifier = Modifier
+                        .fillMaxWidth(0.92f)
+                        .padding(vertical = 24.dp)
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(24.dp),
+                        verticalArrangement = Arrangement.spacedBy(16.dp)
+                    ) {
+                        Text(
+                            text = "Enable Wi-Fi",
+                            style = t.appBar,
+                            color = c.on
+                        )
+                        Text(
+                            text = "Turn on Wi-Fi and connect to the sender's 5 GHz hotspot to receive files.",
+                            style = t.body,
+                            color = c.on2
+                        )
+                        TsButton(
+                            text = "Enable Wi-Fi",
+                            kind = com.example.core.ui.components.TsButtonKind.Primary,
+                            onClick = {
+                                showReceiveWifiDialog = false
+                                val panel = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                                    Intent(Settings.Panel.ACTION_WIFI)
+                                } else {
+                                    Intent(Settings.ACTION_WIFI_SETTINGS)
+                                }
+                                val fallback = Intent(Settings.ACTION_WIFI_SETTINGS)
+                                val target = if (panel.resolveActivity(context.packageManager) != null) panel else fallback
+                                context.startActivity(target)
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+                }
+            }
+        }
+
+        if (showWifiDirectPreflight) {
+            Dialog(
+                onDismissRequest = { showWifiDirectPreflight = false },
+                properties = DialogProperties(usePlatformDefaultWidth = false)
+            ) {
+                Surface(
+                    shape = RoundedCornerShape(28.dp),
+                    color = c.s1,
+                    modifier = Modifier
+                        .fillMaxWidth(0.92f)
+                        .padding(vertical = 24.dp)
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(24.dp),
+                        verticalArrangement = Arrangement.spacedBy(14.dp)
+                    ) {
+                        Text(
+                            text = "Enable Wi-Fi & Location",
+                            style = t.appBar,
+                            color = c.on
+                        )
+                        Text(
+                            text = "Wi-Fi Direct requires Wi-Fi and Location to be turned on.",
+                            style = t.body,
+                            color = c.on2
+                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            TsButton(
+                                text = "Enable Wi-Fi",
+                                kind = com.example.core.ui.components.TsButtonKind.Primary,
+                                onClick = {
+                                    val panel = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                                        Intent(Settings.Panel.ACTION_WIFI)
+                                    } else {
+                                        Intent(Settings.ACTION_WIFI_SETTINGS)
+                                    }
+                                    runCatching { context.startActivity(panel) }
+                                        .onFailure { runCatching { context.startActivity(Intent(Settings.ACTION_WIFI_SETTINGS)) } }
+                                },
+                                modifier = Modifier.weight(1f)
+                            )
+                            TsButton(
+                                text = "Enable Location",
+                                kind = com.example.core.ui.components.TsButtonKind.Tonal,
+                                onClick = {
+                                    runCatching { context.startActivity(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS)) }
+                                },
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        if (showQrScanner) {
+            com.example.core.ui.components.QrScannerDialog(
+                onDismiss = { showQrScanner = false },
+                onQrScanned = { raw ->
+                    showQrScanner = false
+                    val ssid = Regex("S:([^;]+)").find(raw)?.groupValues?.getOrNull(1)
+                    val pass = Regex("P:([^;]+)").find(raw)?.groupValues?.getOrNull(1)
+                    if (!ssid.isNullOrBlank() && !pass.isNullOrBlank()) {
+                        directLinkManager.connectTo5GhzGroup(ssid, pass) {
+                            onReceiveClick()
+                        }
+                    } else {
+                        onReceiveClick()
+                    }
+                }
+            )
+        }
+
+        if (showWifiDirectQr) {
+            Dialog(
+                onDismissRequest = { showWifiDirectQr = false },
+                properties = DialogProperties(usePlatformDefaultWidth = false)
+            ) {
+                Surface(
+                    shape = RoundedCornerShape(28.dp),
+                    color = c.s1,
+                    modifier = Modifier
+                        .fillMaxWidth(0.92f)
+                        .padding(vertical = 24.dp)
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(24.dp),
+                        verticalArrangement = Arrangement.spacedBy(16.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Text(
+                            text = "5 GHz Wi-Fi Direct",
+                            style = t.appBar,
+                            color = c.on
+                        )
+                        when (val st = directState) {
+                            is com.example.core.network.DirectLinkState.Active5GhzGroup -> {
+                                val ssid = st.ssid
+                                val pass = st.passphrase
+                                if (!ssid.isNullOrBlank() && !pass.isNullOrBlank()) {
+                                    com.example.core.ui.components.TsQr(
+                                        content = "WIFI:T:WPA;S:$ssid;P:$pass;;"
+                                    )
+                                    Text(
+                                        text = "Scan on receiver to connect · $ssid",
+                                        style = t.caption,
+                                        color = c.on2
+                                    )
+                                } else {
+                                    Text(
+                                        text = "Starting 5 GHz Wi-Fi Direct group...",
+                                        style = t.body,
+                                        color = c.on2
+                                    )
+                                }
+                            }
+                            is com.example.core.network.DirectLinkState.Error -> {
+                                Text(
+                                    text = st.message,
+                                    style = t.body,
+                                    color = c.pri
+                                )
+                            }
+                            else -> {
+                                Text(
+                                    text = "Starting 5 GHz Wi-Fi Direct group...",
+                                    style = t.body,
+                                    color = c.on2
+                                )
+                            }
+                        }
+                        TsButton(
+                            text = "Select Files",
+                            kind = com.example.core.ui.components.TsButtonKind.Primary,
+                            onClick = {
+                                showWifiDirectQr = false
+                                onSendClick()
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -327,6 +637,16 @@ fun ConnectedScreen(
 ) {
     val c = LocalTsColors.current
     val t = LocalTsType.current
+    var showSendModeDialog by remember { mutableStateOf(false) }
+    var showReceiveWifiDialog by remember { mutableStateOf(false) }
+    var showWifiDirectPreflight by remember { mutableStateOf(false) }
+    var showWifiDirectQr by remember { mutableStateOf(false) }
+    var showQrScanner by remember { mutableStateOf(false) }
+    val cameraPermLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) showQrScanner = true
+    }
 
     TsScreenFrame {
         TsHeader(

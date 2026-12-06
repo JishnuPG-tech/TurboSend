@@ -20,11 +20,17 @@ private val Context.settingsDataStore: DataStore<Preferences> by preferencesData
     name = "turbosend_settings"
 )
 
+enum class TransferMode {
+    HOTSPOT_5GHZ,
+    WIFI_DIRECT_5GHZ
+}
+
 @Immutable
 data class UserSettings(
     val customName: String = "",
     val deviceModel: String = Build.MODEL.ifBlank { "Android" },
     val themeMode: ThemeMode = ThemeMode.System,
+    val transferMode: TransferMode = TransferMode.HOTSPOT_5GHZ,
     val onboarded: Boolean = false,
     val askBeforeAccept: Boolean = true,
     val fastLink: Boolean = true,
@@ -40,6 +46,7 @@ class SettingsRepository(private val context: Context) {
     private object Keys {
         val NAME = stringPreferencesKey("device_name")
         val THEME = stringPreferencesKey("theme_mode")
+        val TRANSFER_MODE = stringPreferencesKey("transfer_mode")
         val ONBOARDED = booleanPreferencesKey("onboarded")
         val ASK_BEFORE_ACCEPT = booleanPreferencesKey("ask_before_accept")
         val FAST_LINK = booleanPreferencesKey("fast_link")
@@ -58,6 +65,9 @@ class SettingsRepository(private val context: Context) {
             themeMode = prefs[Keys.THEME]?.let { raw ->
                 runCatching { ThemeMode.valueOf(raw) }.getOrDefault(ThemeMode.System)
             } ?: ThemeMode.System,
+            transferMode = prefs[Keys.TRANSFER_MODE]?.let { raw ->
+                runCatching { TransferMode.valueOf(raw) }.getOrDefault(TransferMode.HOTSPOT_5GHZ)
+            } ?: TransferMode.HOTSPOT_5GHZ,
             onboarded = prefs[Keys.ONBOARDED] ?: false,
             askBeforeAccept = prefs[Keys.ASK_BEFORE_ACCEPT] ?: true,
             fastLink = prefs[Keys.FAST_LINK] ?: true,
@@ -83,6 +93,10 @@ class SettingsRepository(private val context: Context) {
 
     suspend fun setThemeMode(mode: ThemeMode) {
         context.settingsDataStore.edit { it[Keys.THEME] = mode.name }
+    }
+
+    suspend fun setTransferMode(mode: TransferMode) {
+        context.settingsDataStore.edit { it[Keys.TRANSFER_MODE] = mode.name }
     }
 
     suspend fun setOnboarded(value: Boolean) {

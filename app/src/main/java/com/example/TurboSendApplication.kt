@@ -7,6 +7,7 @@ import com.example.core.database.HistoryRepository
 import com.example.core.database.TurboSendDatabase
 import com.example.core.datastore.SettingsRepository
 import com.example.core.network.NsdDiscoveryManager
+import com.example.core.network.RustTransferBridge
 import com.example.core.network.WebShareServer
 import com.example.service.TransferService
 
@@ -26,6 +27,7 @@ class TurboSendApplication : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        RustTransferBridge.ensureLoaded()
         TransferService.ensureChannels(this)
         val db = TurboSendDatabase.getInstance(this)
         settingsRepository = SettingsRepository(this)

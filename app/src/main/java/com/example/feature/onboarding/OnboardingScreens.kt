@@ -68,9 +68,9 @@ fun WelcomeScreen(
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
                 .padding(start = 18.dp, end = 18.dp, top = 4.dp, bottom = 14.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center
+            horizontalAlignment = Alignment.CenterHorizontally
         ) {
+            Spacer(Modifier.weight(1f, fill = true))
             TsLogo(
                 size = 96.dp,
                 modifier = Modifier.padding(top = 8.dp, bottom = 14.dp)
@@ -148,9 +148,9 @@ fun NameScreen(
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
                 .padding(start = 18.dp, end = 18.dp, top = 4.dp, bottom = 14.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center
+            horizontalAlignment = Alignment.CenterHorizontally
         ) {
+            Spacer(Modifier.weight(1f, fill = true))
             TsBadge(
                 iconRes = R.drawable.ic_ts_user,
                 iconSize = 38.dp,

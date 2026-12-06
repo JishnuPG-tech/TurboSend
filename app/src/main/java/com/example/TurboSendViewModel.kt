@@ -172,6 +172,10 @@ class TurboSendViewModel(application: Application) : AndroidViewModel(applicatio
         viewModelScope.launch { settingsRepo.setThemeMode(mode) }
     }
 
+    fun setTransferMode(mode: com.example.core.datastore.TransferMode) {
+        viewModelScope.launch { settingsRepo.setTransferMode(mode) }
+    }
+
     fun setFastLink(enabled: Boolean) {
         viewModelScope.launch {
             settingsRepo.setFastLink(enabled)

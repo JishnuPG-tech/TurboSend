@@ -13,7 +13,9 @@ import com.example.core.domain.Peer
 import com.example.core.domain.SharedItem
 import com.example.core.domain.TransferDirection
 import com.example.core.domain.TransferStatus
+import com.example.core.network.DirectLinkManager
 import com.example.core.network.NsdDiscoveryManager
+import com.example.core.network.RustTransferBridge
 import com.example.core.network.TlsIdentityManager
 import com.example.core.network.TransferProtocolClient
 import com.example.core.network.TransferProtocolServer
@@ -54,6 +56,7 @@ class TransferCoordinator(
     val webShareServer: WebShareServer
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val directLinkManager = DirectLinkManager(context)
     private val tlsManager = TlsIdentityManager(context)
     private val client = TransferProtocolClient(context, tlsManager)
 
@@ -101,6 +104,9 @@ class TransferCoordinator(
             onOfferReceived = { offer ->
                 _incomingOffer.value = offer
             },
+            onDirectLinkOffered = { ssid, pass ->
+                DirectLinkManager(context).connectTo5GhzGroup(ssid, pass)
+            },
             onOfferExpired = { offerId ->
                 if (_incomingOffer.value?.offerId == offerId) {
                     _incomingOffer.value = null
@@ -140,6 +146,13 @@ class TransferCoordinator(
             val settings = settingsRepository.settingsFlow.first()
             val deviceId = settingsRepository.ensureDeviceId()
             val port = server.start(TransferProtocolServer.DEFAULT_PORT)
+            scope.launch(Dispatchers.IO) {
+                runCatching {
+                    val saveDir = java.io.File(context.filesDir, "quic_recv").apply { mkdirs() }
+                    RustTransferBridge.startQuicServer(53318, saveDir.absolutePath)
+                }
+            }
+            runCatching { DirectLinkManager(context).start5GhzWifiDirectGroup() }
             val fp = tlsManager.getFingerprint()
             discoveryManager.startDiscovery(
                 selfId = deviceId,
@@ -218,13 +231,22 @@ class TransferCoordinator(
             val selfPort = server.start(TransferProtocolServer.DEFAULT_PORT)
             val httpClient = client.buildClientForPeer(peer)
 
+            val directState = if (settings.fastLink) directLinkManager.state.value else null
+            val (directSsid, directPass) = when (directState) {
+                is com.example.core.network.DirectLinkState.Active5GhzGroup -> directState.ssid to directState.passphrase
+                is com.example.core.network.DirectLinkState.ActiveHotspot -> directState.ssid to directState.passphrase
+                else -> null to null
+            }
+
             val offerResp = client.sendOffer(
                 client = httpClient,
                 peer = peer,
                 selfId = selfId,
                 selfName = settings.displayName,
                 selfPort = selfPort,
-                items = items
+                items = items,
+                directSsid = directSsid,
+                directPass = directPass
             )
             if (offerResp == null) {
                 _peerOfferStatus.update { it + (peer.id to PeerOfferStatus.Declined) }
@@ -577,7 +599,7 @@ class TransferCoordinator(
             val updatedFiles = state.files.map { f ->
                 if (f.index == index) {
                     f.copy(
-                        doneBytes = doneBytes.coerceAtMost(f.totalBytes),
+                        doneBytes = maxOf(f.doneBytes, doneBytes.coerceAtMost(f.totalBytes)),
                         status = if (state.status == TransferStatus.Paused) {
                             FileTransferStatus.Paused
                         } else {
@@ -589,7 +611,7 @@ class TransferCoordinator(
                 }
             }
             state.copy(
-                sentBytes = updatedFiles.sumOf { it.doneBytes },
+                sentBytes = maxOf(state.sentBytes, updatedFiles.sumOf { it.doneBytes }),
                 files = updatedFiles
             )
         }
@@ -612,7 +634,7 @@ class TransferCoordinator(
                 }
             }
             state.copy(
-                sentBytes = updatedFiles.sumOf { it.doneBytes },
+                sentBytes = maxOf(state.sentBytes, updatedFiles.sumOf { it.doneBytes }),
                 files = updatedFiles
             )
         }

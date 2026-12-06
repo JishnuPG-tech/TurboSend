@@ -10,7 +10,23 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExposedDropdownMenuBox
+import androidx.compose.material3.ExposedDropdownMenuDefaults
+import androidx.compose.material3.MenuAnchorType
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
+import android.content.Intent
+import android.os.Build
+import android.provider.Settings
+import com.example.core.datastore.TransferMode
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -33,11 +49,13 @@ import com.example.core.ui.theme.LocalTsColors
 import com.example.core.ui.theme.LocalTsType
 import com.example.core.ui.theme.ThemeMode
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsScreen(
     settings: UserSettings,
     onNameChange: (String) -> Unit,
     onThemeModeChange: (ThemeMode) -> Unit,
+    onTransferModeChange: (TransferMode) -> Unit,
     onFastLinkChange: (Boolean) -> Unit,
     onAskBeforeAcceptChange: (Boolean) -> Unit,
     onSaveFolderSelected: (Uri) -> Unit,
@@ -74,21 +92,16 @@ fun SettingsScreen(
                 .padding(start = 18.dp, end = 18.dp, top = 4.dp, bottom = 14.dp)
         ) {
             TsSectionHeader(title = stringResource(R.string.section_your_name))
-            TsCard(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(bottom = 14.dp)
-            ) {
-                TsTextField(
-                    value = settings.customName,
-                    onValueChange = onNameChange,
-                    placeholder = settings.deviceModel,
-                    contentDescription = stringResource(R.string.name_input_cd),
-                    small = true,
-                    maxLength = 24,
-                    testTag = "settings_name_input"
-                )
-            }
+            TsTextField(
+                value = settings.customName,
+                onValueChange = onNameChange,
+                placeholder = settings.deviceModel,
+                contentDescription = stringResource(R.string.name_input_cd),
+                small = true,
+                maxLength = 24,
+                testTag = "settings_name_input",
+                modifier = Modifier.padding(bottom = 14.dp)
+            )
 
             TsSectionHeader(title = stringResource(R.string.section_appearance))
             TsSegmented(

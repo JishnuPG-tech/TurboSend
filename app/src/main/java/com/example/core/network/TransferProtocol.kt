@@ -63,7 +63,9 @@ data class OfferRequestDto(
     val senderName: String,
     val senderType: String,
     val senderPort: Int,
-    val files: List<OfferFileDto>
+    val files: List<OfferFileDto>,
+    val directSsid: String? = null,
+    val directPass: String? = null
 )
 
 @Serializable
@@ -97,6 +99,7 @@ data class CompleteResponseDto(
 
 data class ReceiveCallbacks(
     val onOfferReceived: (IncomingOffer) -> Unit,
+    val onDirectLinkOffered: ((String, String) -> Unit)? = null,
     val onOfferExpired: (String) -> Unit,
     val onReceiveStarted: (sessionId: String, offer: IncomingOffer) -> Unit,
     val onFileProgress: (sessionId: String, fileIndex: Int, doneBytes: Long, totalBytes: Long) -> Unit,
@@ -120,7 +123,7 @@ class TransferProtocolServer(
         const val OFFER_EXPIRY_MS = 60_000L
         private const val RATE_LIMIT_WINDOW_MS = 60_000L
         private const val MAX_OFFERS_PER_MIN = 10
-        private const val STREAM_BUFFER_SIZE = 256 * 1024
+        private const val STREAM_BUFFER_SIZE = 1024 * 1024
     }
 
     private data class PendingOfferRecord(
@@ -226,8 +229,11 @@ class TransferProtocolServer(
     private fun handleClient(socket: Socket) {
         socket.use { sock ->
             sock.soTimeout = 30_000
+            sock.tcpNoDelay = true
+            sock.sendBufferSize = STREAM_BUFFER_SIZE
+            sock.receiveBufferSize = STREAM_BUFFER_SIZE
             val input = BufferedInputStream(sock.getInputStream(), STREAM_BUFFER_SIZE)
-            val output = BufferedOutputStream(sock.getOutputStream())
+            val output = BufferedOutputStream(sock.getOutputStream(), STREAM_BUFFER_SIZE)
             val reqLine = readAsciiLine(input) ?: return
             val parts = reqLine.split(' ')
             if (parts.size < 2) return
@@ -333,6 +339,9 @@ class TransferProtocolServer(
         if (callbacks.shouldAutoAccept() && NetworkUtils.getAvailableStorageBytes() >= offer.totalBytes) {
             acceptOffer(offerId)
         } else {
+            if (!req.directSsid.isNullOrBlank() && !req.directPass.isNullOrBlank()) {
+                callbacks.onDirectLinkOffered?.invoke(req.directSsid, req.directPass)
+            }
             callbacks.onOfferReceived(offer)
             scope.launch {
                 delay(OFFER_EXPIRY_MS)
@@ -418,7 +427,7 @@ class TransferProtocolServer(
         try {
             RandomAccessFile(partFile, "rw").use { raf ->
                 raf.seek(startOffset)
-                val buf = ByteArray(STREAM_BUFFER_SIZE)
+                val buf = ByteArray(1024 * 1024)
                 var remaining = contentLength
                 while (remaining > 0L) {
                     if (session.cancelled) {
@@ -680,7 +689,9 @@ class TransferProtocolClient(
         selfId: String,
         selfName: String,
         selfPort: Int,
-        items: List<SharedItem>
+        items: List<SharedItem>,
+        directSsid: String? = null,
+        directPass: String? = null
     ): OfferResponseDto? {
         val host = peer.primaryAddress ?: return null
         val reqDto = OfferRequestDto(
@@ -696,7 +707,9 @@ class TransferProtocolClient(
                     kind = item.kind.name,
                     mime = item.mime
                 )
-            }
+            },
+            directSsid = directSsid,
+            directPass = directPass
         )
         val req = Request.Builder()
             .url("https://$host:${peer.port}/v1/offer")
@@ -791,7 +804,7 @@ class TransferProtocolClient(
                         if (skipped <= 0L) break
                         toSkip -= skipped
                     }
-                    val buf = ByteArray(256 * 1024)
+                    val buf = ByteArray(1024 * 1024)
                     var sent = startOffset
                     while (sent < item.bytes) {
                         if (isCancelled()) throw java.io.IOException("Cancelled")
@@ -855,7 +868,7 @@ class TransferProtocolClient(
         val stream = openItemStream(item) ?: return null
         return runCatching {
             val md = MessageDigest.getInstance("SHA-256")
-            val buf = ByteArray(256 * 1024)
+            val buf = ByteArray(1024 * 1024)
             stream.use { input ->
                 while (true) {
                     val read = input.read(buf)

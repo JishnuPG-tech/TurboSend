@@ -65,16 +65,16 @@ val TsQrModule = Color(0xFF0B0D10)
 val TsPlaceholder = Color(0xFF757575)
 
 val TsDark = TsColors(
-    bg = Color(0xFF0B0D10),
-    s1 = Color(0xFF14181F),
-    s2 = Color(0xFF1C222B),
-    line = Color(0xFF232A35),
-    on = Color(0xFFF2F4F8),
-    on2 = Color(0xFF94A3B8),
-    pri = Color(0xFFFF6D00),
-    onPri = Color(0xFF1A0C00),
-    sec = Color(0xFF00C853),
-    glow = Color(0x24FF6D00),
+    bg = Color(0xFF141413),
+    s1 = Color(0xFF1F1E1D),
+    s2 = Color(0xFF2A2927),
+    line = Color(0xFF343330),
+    on = Color(0xFFFAF9F5),
+    on2 = Color(0xFFB0AEA5),
+    pri = Color(0xFFD97757),
+    onPri = Color(0xFF141413),
+    sec = Color(0xFF788C5D),
+    glow = Color(0x24D97757),
     isDark = true
 )
 
@@ -86,16 +86,16 @@ val TsOled = TsDark.copy(
 )
 
 val TsLight = TsColors(
-    bg = Color(0xFFF7F8FA),
+    bg = Color(0xFFFAF9F5),
     s1 = Color(0xFFFFFFFF),
-    s2 = Color(0xFFEEF0F4),
-    line = Color(0xFFDDE1E8),
-    on = Color(0xFF14181F),
-    on2 = Color(0xFF5B6677),
-    pri = Color(0xFFE65100),
+    s2 = Color(0xFFE8E6DC),
+    line = Color(0xFFD1CFC5),
+    on = Color(0xFF141413),
+    on2 = Color(0xFF5E5D59),
+    pri = Color(0xFFD97757),
     onPri = Color(0xFFFFFFFF),
-    sec = Color(0xFF00A844),
-    glow = Color(0x1AE65100),
+    sec = Color(0xFF788C5D),
+    glow = Color(0x1AD97757),
     isDark = false
 )
 

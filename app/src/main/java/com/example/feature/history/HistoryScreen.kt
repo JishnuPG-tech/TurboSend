@@ -147,7 +147,7 @@ fun HistoryScreen(
         }
 
         TsBottomBar(
-            selectedTab = TsBottomTab.History,
+            selectedTab = TsBottomTab.Home,
             onSelect = onSelectTab
         )
     }

@@ -737,7 +737,6 @@ enum class TsBottomTab(
     val tag: String
 ) {
     Home(R.drawable.ic_ts_home, R.string.nav_home, "nav_home"),
-    History(R.drawable.ic_ts_clock, R.string.nav_history, "nav_history"),
     Settings(R.drawable.ic_ts_set, R.string.nav_settings, "nav_settings")
 }
 

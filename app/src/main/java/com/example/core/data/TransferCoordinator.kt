@@ -110,7 +110,9 @@ class TransferCoordinator(
     @Volatile
     private var sendCancelled = false
 
-    private var activeSendJob: Job? = null
+    private val activeSendJobs = java.util.concurrent.ConcurrentHashMap<String, Job>()
+    @Volatile private var isSendingFlag: Boolean = false
+    @Volatile private var sendingFileCount: Int = 0
     private var activeSendPeer: Peer? = null
     private var activeSendClient: OkHttpClient? = null
     private var activeSendToken: String? = null
@@ -180,7 +182,9 @@ class TransferCoordinator(
                 selfName = settings.displayName,
                 port = port,
                 fingerprint = fp,
-                fastLink = settings.fastLink
+                fastLink = settings.fastLink,
+                isSending = isSendingFlag,
+                sendingFileCount = sendingFileCount
             )
         }
     }
@@ -224,6 +228,13 @@ class TransferCoordinator(
         discoveryManager.stopDiscovery()
     }
 
+    fun setSendingState(isSending: Boolean, fileCount: Int) {
+        if (isSendingFlag == isSending && sendingFileCount == fileCount) return
+        isSendingFlag = isSending
+        sendingFileCount = fileCount
+        refreshAdvertisement()
+    }
+
     fun refreshAdvertisement() {
         scope.launch {
             val settings = settingsRepository.settingsFlow.first()
@@ -234,7 +245,9 @@ class TransferCoordinator(
                 selfName = settings.displayName,
                 port = port,
                 fingerprint = tlsManager.getFingerprint(),
-                fastLink = settings.fastLink
+                fastLink = settings.fastLink,
+                isSending = isSendingFlag,
+                sendingFileCount = sendingFileCount
             )
         }
     }
@@ -273,6 +286,19 @@ class TransferCoordinator(
     }
 
     /**
+     * Initiates parallel offers to multiple peers and streams files concurrently.
+     */
+    fun sendFilesToPeers(
+        peers: List<Peer>,
+        rawSelection: List<SharedItem>,
+        onSessionStarted: (String) -> Unit
+    ) {
+        peers.forEach { peer ->
+            sendFilesToPeer(peer, rawSelection, onSessionStarted)
+        }
+    }
+
+    /**
      * Initiates an offer to a peer, polls for acceptance, and streams files upon accept.
      * Calls [onSessionStarted] on the main/caller flow as soon as the peer accepts.
      */
@@ -281,12 +307,12 @@ class TransferCoordinator(
         rawSelection: List<SharedItem>,
         onSessionStarted: (String) -> Unit
     ) {
-        activeSendJob?.cancel()
+        activeSendJobs[peer.id]?.cancel()
         sendPaused = false
         sendCancelled = false
         _peerOfferStatus.update { it + (peer.id to PeerOfferStatus.Waiting) }
 
-        activeSendJob = scope.launch {
+        activeSendJobs[peer.id] = scope.launch {
             val items = localItemRepository.expandSelection(rawSelection)
             if (items.isEmpty()) {
                 _peerOfferStatus.update { it - peer.id }
@@ -521,7 +547,8 @@ class TransferCoordinator(
                     client.sendControl(httpClient, peer, current.sessionId, token, "cancel")
                 }
             }
-            activeSendJob?.cancel()
+            activeSendJobs.values.forEach { it.cancel() }
+            activeSendJobs.clear()
         } else {
             server.cancelSession(current.sessionId)
         }

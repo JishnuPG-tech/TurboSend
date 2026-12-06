@@ -34,8 +34,12 @@ import com.example.R
 import com.example.core.datastore.TransferMode
 import com.example.core.domain.Formatters
 import com.example.core.domain.IncomingOffer
+import com.example.core.domain.Peer
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.ui.draw.clip
 import com.example.core.network.NetworkUtils
-import com.example.core.ui.components.QrScannerView
 import com.example.core.ui.components.SystemRequirementCard
 import com.example.core.ui.components.TsBadge
 import com.example.core.ui.components.TsBadgeVariant
@@ -58,6 +62,8 @@ import com.example.core.ui.theme.TsFailedRed
 fun ReceiveScreen(
     incomingOffer: IncomingOffer?,
     saveFolderLabel: String,
+    discoveredPeers: List<Peer> = emptyList(),
+    onConnectToSender: (Peer) -> Unit = {},
     transferMode: TransferMode = TransferMode.HOTSPOT_5GHZ,
     isWifiOn: Boolean = true,
     isLocationOn: Boolean = true,
@@ -124,33 +130,86 @@ fun ReceiveScreen(
                     )
                 }
 
-                TsCard(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(bottom = 16.dp)
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        TsSkeletonBox(modifier = Modifier.size(44.dp), radius = 14.dp)
-                        Column(
-                            modifier = Modifier.weight(1f),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                val activeSenders = discoveredPeers.filter { it.isSending }
+                if (activeSenders.isNotEmpty()) {
+                    TsSectionHeader(
+                        title = "SENDERS NEARBY",
+                        hint = "${activeSenders.size} ready"
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    activeSenders.forEach { sender ->
+                        TsCard(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(bottom = 10.dp)
+                                .clickable { onConnectToSender(sender) }
                         ) {
-                            TsSkeletonBox(
-                                modifier = Modifier
-                                    .fillMaxWidth(0.60f)
-                                    .height(13.dp),
-                                radius = 8.dp
-                            )
-                            TsSkeletonBox(
-                                modifier = Modifier
-                                    .fillMaxWidth(0.40f)
-                                    .height(10.dp),
-                                radius = 8.dp
-                            )
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(44.dp)
+                                        .clip(androidx.compose.foundation.shape.RoundedCornerShape(14.dp))
+                                        .background(c.on.copy(alpha = 0.08f)),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        text = sender.firstWord.take(1).uppercase(),
+                                        style = t.cardTitle,
+                                        color = c.on
+                                    )
+                                }
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = sender.name,
+                                        style = t.cardTitle,
+                                        color = c.on,
+                                        maxLines = 1
+                                    )
+                                    val filesLabel = if (sender.sendingFileCount == 1) "1 file" else "${sender.sendingFileCount} files"
+                                    Text(
+                                        text = "Ready to send $filesLabel • Tap to connect",
+                                        style = t.caption,
+                                        color = c.on2,
+                                        maxLines = 1
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    Spacer(Modifier.height(6.dp))
+                } else {
+                    TsCard(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(bottom = 16.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            TsSkeletonBox(modifier = Modifier.size(44.dp), radius = 14.dp)
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                TsSkeletonBox(
+                                    modifier = Modifier
+                                        .fillMaxWidth(0.60f)
+                                        .height(13.dp),
+                                    radius = 8.dp
+                                )
+                                TsSkeletonBox(
+                                    modifier = Modifier
+                                        .fillMaxWidth(0.40f)
+                                        .height(10.dp),
+                                    radius = 8.dp
+                                )
+                            }
                         }
                     }
                 }

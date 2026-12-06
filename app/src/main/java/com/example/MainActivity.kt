@@ -30,7 +30,6 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
-import com.example.core.ui.components.PreflightScreen
 import com.example.core.ui.components.TsBottomTab
 import com.example.core.ui.theme.LocalReducedMotion
 import com.example.core.ui.theme.LocalTsColors
@@ -186,7 +185,6 @@ private fun TurboSendNavGraph(
     fun navigateBottomTab(tab: TsBottomTab) {
         val route: Any = when (tab) {
             TsBottomTab.Home -> HomeRoute
-            TsBottomTab.History -> HistoryRoute
             TsBottomTab.Settings -> SettingsRoute
         }
         navController.navigate(route) {
@@ -343,8 +341,12 @@ private fun TurboSendNavGraph(
                 isHotspotOn = isHotspotOn,
                 qrPayload = qrPayload,
                 onRefreshConnectivity = viewModel::refreshSystemConnectivityState,
-                onStartDiscovery = viewModel::startDiscovery,
+                onStartDiscovery = {
+                    viewModel.updateSendingAdvertisement(true)
+                    viewModel.startDiscovery()
+                },
                 onStopDiscovery = {
+                    viewModel.updateSendingAdvertisement(false)
                     viewModel.stopDiscovery()
                     viewModel.stopWifiDirectGroup()
                 },
@@ -372,6 +374,8 @@ private fun TurboSendNavGraph(
             ReceiveScreen(
                 incomingOffer = incomingOffer,
                 saveFolderLabel = settings.saveFolderLabel,
+                discoveredPeers = peers,
+                onConnectToSender = { peer -> viewModel.connectToSender(peer) },
                 transferMode = settings.transferMode,
                 isWifiOn = isWifiOn,
                 isLocationOn = isLocationOn,

@@ -7,6 +7,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -20,14 +21,20 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -119,90 +126,115 @@ fun PickScreen(
 
     TsScreenFrame {
         TsHeader(title = title, onBack = onBack)
-        TsChips(
-            items = tabLabels,
-            selectedIndex = state.activeTab.ordinal,
-            onSelect = { idx -> onSelectTab(PickTab.entries[idx]) },
-            modifier = Modifier.padding(horizontal = 18.dp),
-            tagPrefix = "pick_tab"
-        )
 
-        LazyVerticalGrid(
-            columns = GridCells.Fixed(3),
+        val c = com.example.core.ui.theme.LocalTsColors.current
+        val t = com.example.core.ui.theme.LocalTsType.current
+        var showAppsDialog by remember { mutableStateOf(false) }
+        val selectionTiles = listOf(
+            Triple("File", R.drawable.ic_ts_file) { filesLauncher.launch(arrayOf("*/*")) },
+            Triple("Media", R.drawable.ic_ts_img) {
+                mediaLauncher.launch(
+                    androidx.activity.result.PickVisualMediaRequest(
+                        ActivityResultContracts.PickVisualMedia.ImageAndVideo
+                    )
+                )
+            },
+            Triple("Folder", R.drawable.ic_ts_folder) { folderLauncher.launch(null) },
+            Triple("App", R.drawable.ic_ts_app) {
+                onSelectTab(PickTab.Apps)
+                showAppsDialog = true
+            }
+        )
+        Column(
             modifier = Modifier
-                .weight(1f)
-                .fillMaxWidth(),
-            contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 4.dp, bottom = 14.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                .fillMaxWidth()
+                .padding(horizontal = 18.dp, vertical = 6.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            items(state.currentTabItems, key = { "${state.activeTab.name}:${it.uri}" }) { item ->
-                val isSelected = item.uri in state.selectedUris
-                TsPickCell(
-                    name = item.name,
-                    sizeLabel = Formatters.formatBytes(item.bytes),
-                    iconRes = Formatters.iconResForKind(item.kind),
-                    selected = isSelected,
-                    onClick = {
-                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                        onToggleItem(item.uri)
-                    },
-                    testTag = "pick_cell_${item.name}"
+            selectionTiles.chunked(2).forEach { rowItems ->
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    rowItems.forEach { (label, iconRes, action) ->
+                        val tileShape = androidx.compose.foundation.shape.RoundedCornerShape(14.dp)
+                        Column(
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(tileShape)
+                                .background(c.s1)
+                                .clickable(onClick = action)
+                                .padding(vertical = 12.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            TsIcon(resId = iconRes, contentDescription = label, size = 20.dp, tint = c.on)
+                            Text(text = label, style = t.caption, color = c.on, maxLines = 1)
+                        }
+                    }
+                }
+            }
+        }
+
+        val selectedItems = remember(state.selectedUris, state.fileItems, state.mediaItems, state.appItems, state.folderItems) {
+            val all = state.fileItems + state.mediaItems + state.appItems + state.folderItems
+            val byUri = all.associateBy { it.uri }
+            state.selectedUris.map { uri ->
+                byUri[uri] ?: com.example.core.domain.SharedItem(
+                    uri = uri,
+                    name = uri.substringAfterLast('/').substringAfterLast(':').ifBlank { "Selected item" },
+                    bytes = 0L,
+                    kind = com.example.core.domain.ItemKind.File,
+                    mime = "application/octet-stream"
                 )
             }
-
-            when (state.activeTab) {
-                PickTab.Files -> {
-                    item(key = "add_files_cell") {
-                        TsPickCell(
-                            name = stringResource(R.string.pick_add_files),
-                            sizeLabel = stringResource(R.string.pick_add_files_sub),
-                            iconRes = R.drawable.ic_ts_file,
-                            selected = false,
-                            onClick = { filesLauncher.launch(arrayOf("*/*")) },
-                            testTag = "pick_add_files_cell"
+        }
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 18.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            if (selectedItems.isNotEmpty()) {
+                Text(
+                    text = "Files to send",
+                    style = t.section,
+                    color = c.on2,
+                    modifier = Modifier.padding(bottom = 2.dp)
+                )
+                selectedItems.forEach { item ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(androidx.compose.foundation.shape.RoundedCornerShape(14.dp))
+                            .background(c.s1)
+                            .clickable { onToggleItem(item.uri) }
+                            .padding(12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        TsIcon(
+                            resId = Formatters.iconResForKind(item.kind),
+                            contentDescription = item.name,
+                            size = 20.dp,
+                            tint = c.pri
                         )
-                    }
-                    item(key = "add_folder_from_files_cell") {
-                        TsPickCell(
-                            name = stringResource(R.string.pick_add_folder),
-                            sizeLabel = stringResource(R.string.pick_add_folder_sub),
-                            iconRes = R.drawable.ic_ts_folder,
-                            selected = false,
-                            onClick = { folderLauncher.launch(null) },
-                            testTag = "pick_add_folder_cell"
-                        )
-                    }
-                }
-                PickTab.Media -> {
-                    item(key = "add_media_cell") {
-                        TsPickCell(
-                            name = stringResource(R.string.pick_add_media),
-                            sizeLabel = stringResource(R.string.pick_add_media_sub),
-                            iconRes = R.drawable.ic_ts_img,
-                            selected = false,
-                            onClick = {
-                                mediaLauncher.launch(
-                                    PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo)
-                                )
-                            },
-                            testTag = "pick_add_media_cell"
-                        )
-                    }
-                }
-                PickTab.Folders -> {
-                    item(key = "add_folder_cell") {
-                        TsPickCell(
-                            name = stringResource(R.string.pick_add_folder),
-                            sizeLabel = stringResource(R.string.pick_add_folder_sub),
-                            iconRes = R.drawable.ic_ts_folder,
-                            selected = false,
-                            onClick = { folderLauncher.launch(null) },
-                            testTag = "pick_add_folder_tab_cell"
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(text = item.name, style = t.rowTitle, color = c.on, maxLines = 1)
+                            if (item.bytes > 0L) {
+                                Text(text = Formatters.formatBytes(item.bytes), style = t.rowSub, color = c.on2)
+                            }
+                        }
+                        Text(
+                            text = "✕",
+                            style = t.caption,
+                            color = c.on2,
+                            modifier = Modifier.padding(horizontal = 6.dp)
                         )
                     }
                 }
-                PickTab.Apps -> Unit
             }
         }
 
@@ -212,6 +244,125 @@ fun PickScreen(
             onAction = onAction,
             modifier = Modifier.navigationBarsPadding()
         )
+
+        if (showAppsDialog) {
+            val ctx = LocalContext.current
+            var appQuery by remember { mutableStateOf("") }
+            val allItems = state.appItems
+            val filteredApps = remember(allItems, appQuery) {
+                allItems.filter { app ->
+                    appQuery.isBlank() || app.name.contains(appQuery, ignoreCase = true)
+                }
+            }
+            androidx.compose.ui.window.Dialog(
+                onDismissRequest = { showAppsDialog = false },
+                properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)
+            ) {
+                androidx.compose.material3.Surface(
+                    color = c.bg,
+                    modifier = Modifier.fillMaxSize()
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .navigationBarsPadding()
+                    ) {
+                        TsHeader(
+                            title = "Apps (APK)",
+                            onBack = { showAppsDialog = false }
+                        )
+                        com.example.core.ui.components.TsTextField(
+                            value = appQuery,
+                            onValueChange = { appQuery = it },
+                            placeholder = "Search apps...",
+                            contentDescription = "Search apps",
+                            small = true,
+                            modifier = Modifier.padding(horizontal = 18.dp, vertical = 6.dp)
+                        )
+                        Text(
+                            text = "${filteredApps.size} Apps",
+                            style = t.caption,
+                            color = c.on2,
+                            modifier = Modifier.padding(horizontal = 18.dp, vertical = 4.dp)
+                        )
+                        Column(
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxWidth()
+                                .verticalScroll(rememberScrollState())
+                                .padding(horizontal = 18.dp, vertical = 6.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            filteredApps.forEach { item ->
+                                val selected = item.uri in state.selectedUris
+                                val iconBitmap = remember(item.uri) {
+                                    runCatching {
+                                        val pm = ctx.packageManager
+                                        val apkPath = item.uri.removePrefix("file://")
+                                        val drawable = if (item.uri.startsWith("app://")) {
+                                            pm.getApplicationIcon(item.uri.removePrefix("app://"))
+                                        } else {
+                                            val info = pm.getPackageArchiveInfo(apkPath, 0)?.applicationInfo?.apply {
+                                                sourceDir = apkPath
+                                                publicSourceDir = apkPath
+                                            }
+                                            info?.loadIcon(pm) ?: pm.getInstalledApplications(0)
+                                                .firstOrNull { it.sourceDir == apkPath || it.loadLabel(pm).toString() == item.name }
+                                                ?.loadIcon(pm)
+                                        }
+                                        if (drawable == null) return@runCatching null
+                                        val w = if (drawable.intrinsicWidth > 0) drawable.intrinsicWidth else 96
+                                        val h = if (drawable.intrinsicHeight > 0) drawable.intrinsicHeight else 96
+                                        val bmp = android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ARGB_8888)
+                                        val canvas = android.graphics.Canvas(bmp)
+                                        drawable.setBounds(0, 0, canvas.width, canvas.height)
+                                        drawable.draw(canvas)
+                                        bmp.asImageBitmap()
+                                    }.getOrNull()
+                                }
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(androidx.compose.foundation.shape.RoundedCornerShape(14.dp))
+                                        .background(if (selected) c.glow else c.s1)
+                                        .clickable { onToggleItem(item.uri) }
+                                        .padding(12.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                ) {
+                                    if (iconBitmap != null) {
+                                        androidx.compose.foundation.Image(
+                                            bitmap = iconBitmap,
+                                            contentDescription = item.name,
+                                            modifier = Modifier
+                                                .size(40.dp)
+                                                .clip(androidx.compose.foundation.shape.RoundedCornerShape(10.dp))
+                                        )
+                                    } else {
+                                        TsIcon(resId = R.drawable.ic_ts_app, contentDescription = item.name, size = 32.dp, tint = c.on)
+                                    }
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(text = item.name, style = t.rowTitle, color = c.on, maxLines = 1)
+                                        Text(text = Formatters.formatBytes(item.bytes), style = t.rowSub, color = c.on2)
+                                    }
+                                    if (selected) {
+                                        TsIcon(resId = R.drawable.ic_ts_check, contentDescription = "Selected", size = 20.dp, tint = c.pri)
+                                    }
+                                }
+                            }
+                        }
+                        TsBasket(
+                            selectedCount = state.selectedUris.size,
+                            actionLabel = actionLabel,
+                            onAction = {
+                                showAppsDialog = false
+                                onAction()
+                            }
+                        )
+                    }
+                }
+            }
+        }
     }
 }
 

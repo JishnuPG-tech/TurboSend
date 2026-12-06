@@ -156,9 +156,14 @@ class DirectLinkManager(private val context: Context) {
                 object : WifiManager.LocalOnlyHotspotCallback() {
                     override fun onStarted(reservation: WifiManager.LocalOnlyHotspotReservation) {
                         hotspotReservation = reservation
-                        val config = reservation.softApConfiguration
-                        val ssid = config.ssid ?: "TurboSend-5G"
-                        val pass = config.passphrase ?: ""
+                        val (ssid, pass) = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                            val config = reservation.softApConfiguration
+                            (config?.ssid ?: "TurboSend-5G") to (config?.passphrase ?: "")
+                        } else {
+                            @Suppress("DEPRECATION")
+                            val config = reservation.wifiConfiguration
+                            (config?.SSID ?: "TurboSend-5G") to (config?.preSharedKey ?: "")
+                        }
                         _state.value = DirectLinkState.ActiveHotspot(ssid, pass)
                     }
 
@@ -224,7 +229,9 @@ class DirectLinkManager(private val context: Context) {
             runCatching { cm?.bindProcessToNetwork(null) }
         }
         p2pNetworkCallback = null
-        hotspotReservation?.close()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            hotspotReservation?.close()
+        }
         hotspotReservation = null
         _state.value = DirectLinkState.Idle
     }

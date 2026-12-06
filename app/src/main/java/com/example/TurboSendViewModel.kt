@@ -308,6 +308,35 @@ class TurboSendViewModel(application: Application) : AndroidViewModel(applicatio
         }
     }
 
+    fun sendToPeers(peers: List<Peer>, onTransferStarted: (String) -> Unit) {
+        val selected = _pickState.value.selectedItems
+        if (selected.isEmpty() || peers.isEmpty()) return
+        _targetPeer.value = peers.first()
+        coordinator.sendFilesToPeers(peers, selected) { sessionId ->
+            viewModelScope.launch(kotlinx.coroutines.Dispatchers.Main) {
+                onTransferStarted(sessionId)
+            }
+        }
+    }
+
+    fun updateSendingAdvertisement(isSending: Boolean) {
+        coordinator.setSendingState(
+            isSending = isSending && _pickState.value.selectedItems.isNotEmpty(),
+            fileCount = _pickState.value.selectedItems.size
+        )
+    }
+
+    fun connectToSender(peer: Peer, onConnected: () -> Unit = {}) {
+        val ip = peer.primaryAddress ?: return
+        coordinator.sendHelloToSender(
+            targetIp = ip,
+            targetPort = peer.port,
+            fingerprint = peer.fingerprint,
+            token = "",
+            onSuccess = onConnected
+        )
+    }
+
     fun startWebShareWithSelected() {
         viewModelScope.launch {
             val expanded = itemRepo.expandSelection(_pickState.value.selectedItems)

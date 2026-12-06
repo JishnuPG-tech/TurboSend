@@ -17,7 +17,19 @@ import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.MenuAnchorType
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.Text
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import com.example.core.ui.components.TsButton
+import com.example.core.ui.components.TsButtonKind
+import com.example.core.ui.components.TsIcon
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -65,6 +77,12 @@ fun SettingsScreen(
 ) {
     val c = LocalTsColors.current
     val t = LocalTsType.current
+    var showNameDialog by remember { mutableStateOf(false) }
+    var showThemeDialog by remember { mutableStateOf(false) }
+    var showLanguageDialog by remember { mutableStateOf(false) }
+    var showPrivacyDialog by remember { mutableStateOf(false) }
+    var showVersionDialog by remember { mutableStateOf(false) }
+    var showAboutAppSheet by remember { mutableStateOf(false) }
 
     BackHandler { onSystemBack() }
 
@@ -91,99 +109,103 @@ fun SettingsScreen(
                 .verticalScroll(rememberScrollState())
                 .padding(start = 18.dp, end = 18.dp, top = 4.dp, bottom = 14.dp)
         ) {
-            TsSectionHeader(title = stringResource(R.string.section_your_name))
-            TsTextField(
-                value = settings.customName,
-                onValueChange = onNameChange,
-                placeholder = settings.deviceModel,
-                contentDescription = stringResource(R.string.name_input_cd),
-                small = true,
-                maxLength = 24,
-                testTag = "settings_name_input",
-                modifier = Modifier.padding(bottom = 14.dp)
-            )
-
-            TsSectionHeader(title = stringResource(R.string.section_appearance))
-            TsSegmented(
-                items = themeLabels,
-                selectedIndex = settings.themeMode.ordinal,
-                onSelect = { idx -> onThemeModeChange(ThemeMode.entries[idx]) },
-                modifier = Modifier.padding(bottom = 14.dp),
-                tagPrefix = "settings_theme"
-            )
-
-            TsSectionHeader(title = stringResource(R.string.section_transfers))
+            TsSectionHeader(title = "PROFILE")
             TsList(modifier = Modifier.padding(bottom = 14.dp)) {
                 TsRow(
-                    iconRes = R.drawable.ic_ts_wifi,
-                    title = "Transfer Connection",
-                    subtitle = "Wi-Fi Hotspot 5GHz (High-Speed)",
+                    iconRes = R.drawable.ic_ts_user,
+                    title = "Username",
                     showDivider = false,
+                    onClick = { showNameDialog = true },
                     trailing = {
-                        com.example.core.ui.components.TsPill(text = "Active", kind = com.example.core.ui.components.TsPillKind.Green)
+                        Row(
+                            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Text(text = settings.displayName, style = t.caption, color = c.on2)
+                            TsIcon(resId = R.drawable.ic_ts_chev, contentDescription = null, size = 16.dp, tint = c.on2)
+                        }
                     }
                 )
             }
-            TsList {
+
+            TsSectionHeader(title = "PREFERENCES")
+            TsList(modifier = Modifier.padding(bottom = 14.dp)) {
                 TsRow(
-                    iconRes = R.drawable.ic_ts_wifi,
-                    title = stringResource(R.string.settings_fast_link_title),
-                    subtitle = stringResource(R.string.settings_fast_link_sub),
+                    iconRes = R.drawable.ic_ts_globe,
+                    title = "Language",
                     showDivider = true,
+                    onClick = { showLanguageDialog = true },
                     trailing = {
-                        TsSwitch(
-                            checked = settings.fastLink,
-                            onCheckedChange = onFastLinkChange,
-                            contentDescription = stringResource(R.string.settings_fast_link_title),
-                            testTag = "settings_fast_link_switch"
-                        )
+                        Row(
+                            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Text(text = "English", style = t.caption, color = c.on2)
+                            TsIcon(resId = R.drawable.ic_ts_chev, contentDescription = null, size = 16.dp, tint = c.on2)
+                        }
                     }
                 )
                 TsRow(
-                    iconRes = R.drawable.ic_ts_down,
-                    title = stringResource(R.string.settings_ask_title),
-                    subtitle = stringResource(R.string.settings_ask_sub),
+                    iconRes = R.drawable.ic_ts_theme,
+                    title = "Theme",
                     showDivider = true,
+                    onClick = { showThemeDialog = true },
                     trailing = {
-                        TsSwitch(
-                            checked = settings.askBeforeAccept,
-                            onCheckedChange = onAskBeforeAcceptChange,
-                            contentDescription = stringResource(R.string.settings_ask_title),
-                            testTag = "settings_ask_switch"
-                        )
+                        Row(
+                            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Text(text = settings.themeMode.name, style = t.caption, color = c.on2)
+                            TsIcon(resId = R.drawable.ic_ts_chev, contentDescription = null, size = 16.dp, tint = c.on2)
+                        }
                     }
                 )
                 TsRow(
                     iconRes = R.drawable.ic_ts_folder,
-                    title = stringResource(R.string.settings_save_folder_title),
-                    subtitle = settings.saveFolderLabel,
+                    title = "Save Folder",
                     showDivider = false,
                     onClick = { folderLauncher.launch(null) },
                     testTag = "settings_save_folder_row",
                     trailing = {
-                        Text(
-                            text = stringResource(R.string.action_change),
-                            style = t.caption,
-                            color = c.on2
-                        )
+                        Row(
+                            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Text(text = settings.saveFolderLabel, style = t.caption, color = c.on2)
+                            TsIcon(resId = R.drawable.ic_ts_chev, contentDescription = null, size = 16.dp, tint = c.on2)
+                        }
                     }
                 )
             }
 
-            TsSectionHeader(title = stringResource(R.string.section_about))
+            TsSectionHeader(title = "ABOUT")
             TsList {
                 TsRow(
-                    iconRes = R.drawable.ic_ts_check,
-                    title = stringResource(R.string.settings_no_ads_title),
-                    subtitle = stringResource(R.string.settings_version, BuildConfig.VERSION_NAME),
-                    showDivider = true
+                    iconRes = R.drawable.ic_ts_app,
+                    title = "About app",
+                    showDivider = true,
+                    onClick = { showAboutAppSheet = true },
+                    trailing = {
+                        TsIcon(resId = R.drawable.ic_ts_chev, contentDescription = null, size = 16.dp, tint = c.on2)
+                    }
                 )
                 TsRow(
-                    iconRes = R.drawable.ic_ts_link,
-                    title = stringResource(R.string.settings_licenses),
+                    iconRes = R.drawable.ic_ts_lock,
+                    title = "Privacy Policy",
+                    showDivider = true,
+                    onClick = { showPrivacyDialog = true },
+                    trailing = {
+                        TsIcon(resId = R.drawable.ic_ts_chev, contentDescription = null, size = 16.dp, tint = c.on2)
+                    }
+                )
+                TsRow(
+                    iconRes = R.drawable.ic_ts_check,
+                    title = "App Version",
                     showDivider = false,
-                    onClick = onOpenLicenses,
-                    testTag = "settings_licenses_row"
+                    onClick = { showVersionDialog = true },
+                    trailing = {
+                        Text(text = "v${BuildConfig.VERSION_NAME}", style = t.caption, color = c.on2)
+                    }
                 )
             }
         }
@@ -192,6 +214,225 @@ fun SettingsScreen(
             selectedTab = TsBottomTab.Settings,
             onSelect = onSelectTab
         )
+
+        if (showNameDialog) {
+            var draftName by remember(settings.customName) { mutableStateOf(settings.customName) }
+            AlertDialog(
+                onDismissRequest = { showNameDialog = false },
+                containerColor = c.s1,
+                title = { Text("Device Name", style = t.appBar, color = c.on) },
+                text = {
+                    TsTextField(
+                        value = draftName,
+                        onValueChange = { draftName = it },
+                        placeholder = settings.deviceModel,
+                        contentDescription = "Device Name",
+                        small = true,
+                        maxLength = 24
+                    )
+                },
+                confirmButton = {
+                    TsButton(
+                        text = "Save",
+                        kind = TsButtonKind.Primary,
+                        onClick = {
+                            onNameChange(draftName)
+                            showNameDialog = false
+                        }
+                    )
+                },
+                dismissButton = {
+                    TsButton(
+                        text = "Cancel",
+                        kind = TsButtonKind.Tonal,
+                        onClick = { showNameDialog = false }
+                    )
+                }
+            )
+        }
+
+        if (showThemeDialog) {
+            AlertDialog(
+                onDismissRequest = { showThemeDialog = false },
+                containerColor = c.s1,
+                title = { Text("Theme", style = t.appBar, color = c.on) },
+                text = {
+                    TsList {
+                        ThemeMode.entries.forEachIndexed { idx, mode ->
+                            TsRow(
+                                iconRes = R.drawable.ic_ts_theme,
+                                title = mode.name,
+                                showDivider = idx < ThemeMode.entries.lastIndex,
+                                onClick = {
+                                    onThemeModeChange(mode)
+                                    showThemeDialog = false
+                                },
+                                trailing = if (settings.themeMode == mode) {
+                                    { TsIcon(resId = R.drawable.ic_ts_check, contentDescription = null, size = 18.dp, tint = c.pri) }
+                                } else null
+                            )
+                        }
+                    }
+                },
+                confirmButton = {}
+            )
+        }
+
+        if (showLanguageDialog) {
+            AlertDialog(
+                onDismissRequest = { showLanguageDialog = false },
+                containerColor = c.s1,
+                title = { Text("Language", style = t.appBar, color = c.on) },
+                text = {
+                    TsList {
+                        TsRow(
+                            iconRes = R.drawable.ic_ts_globe,
+                            title = "English",
+                            showDivider = false,
+                            onClick = { showLanguageDialog = false },
+                            trailing = {
+                                TsIcon(resId = R.drawable.ic_ts_check, contentDescription = null, size = 18.dp, tint = c.pri)
+                            }
+                        )
+                    }
+                },
+                confirmButton = {}
+            )
+        }
+
+        if (showPrivacyDialog) {
+            AlertDialog(
+                onDismissRequest = { showPrivacyDialog = false },
+                containerColor = c.s1,
+                title = { Text("Privacy Policy", style = t.appBar, color = c.on) },
+                text = {
+                    Text(
+                        text = "TurboSend transfers files strictly over your local Wi-Fi network. No accounts, no cloud servers, no analytics, and no trackers.",
+                        style = t.body,
+                        color = c.on2
+                    )
+                },
+                confirmButton = {
+                    TsButton(
+                        text = "Close",
+                        kind = TsButtonKind.Primary,
+                        onClick = { showPrivacyDialog = false }
+                    )
+                }
+            )
+        }
+
+        if (showVersionDialog) {
+            AlertDialog(
+                onDismissRequest = { showVersionDialog = false },
+                containerColor = c.s1,
+                title = { Text("TurboSend", style = t.appBar, color = c.on) },
+                text = {
+                    Text(
+                        text = "Version ${BuildConfig.VERSION_NAME}\nRust QUIC + BLAKE3 local transfer engine.",
+                        style = t.body,
+                        color = c.on2
+                    )
+                },
+                confirmButton = {
+                    TsButton(
+                        text = "OK",
+                        kind = TsButtonKind.Primary,
+                        onClick = { showVersionDialog = false }
+                    )
+                }
+            )
+        }
+
+        if (showAboutAppSheet) {
+            val ctx = androidx.compose.ui.platform.LocalContext.current
+            ModalBottomSheet(
+                onDismissRequest = { showAboutAppSheet = false },
+                sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+                containerColor = c.s1
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .verticalScroll(rememberScrollState())
+                        .padding(horizontal = 20.dp, vertical = 8.dp),
+                    horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    com.example.core.ui.components.TsLogo(size = 64.dp)
+                    Text(text = "About app", style = t.headline, color = c.on)
+                    Text(text = "TurboSend | ${BuildConfig.VERSION_NAME}", style = t.caption, color = c.on2)
+                    TsCard(modifier = Modifier.fillMaxWidth()) {
+                        Text(
+                            text = "TurboSend is a fast, private local file transfer app powered by Rust QUIC & BLAKE3.",
+                            style = t.body,
+                            color = c.on
+                        )
+                    }
+                    TsSectionHeader(title = "Actions")
+                    TsList {
+                        TsRow(
+                            iconRes = R.drawable.ic_ts_link,
+                            title = "TurboSend GitHub",
+                            subtitle = "github.com/JishnuPG-tech/TurboSend",
+                            showDivider = false,
+                            onClick = {
+                                runCatching {
+                                    ctx.startActivity(
+                                        android.content.Intent(
+                                            android.content.Intent.ACTION_VIEW,
+                                            android.net.Uri.parse("https://github.com/JishnuPG-tech/TurboSend")
+                                        )
+                                    )
+                                }
+                            },
+                            trailing = {
+                                TsIcon(resId = R.drawable.ic_ts_chev, contentDescription = null, size = 16.dp, tint = c.on2)
+                            }
+                        )
+                    }
+                    TsSectionHeader(title = "Developer")
+                    TsList {
+                        TsRow(
+                            iconRes = R.drawable.ic_ts_user,
+                            title = "Jishnu P G",
+                            subtitle = "@JishnuPG-tech · jishnupg2005@gmail.com",
+                            showDivider = false,
+                            onClick = {
+                                runCatching {
+                                    ctx.startActivity(
+                                        android.content.Intent(
+                                            android.content.Intent.ACTION_SENDTO,
+                                            android.net.Uri.parse("mailto:jishnupg2005@gmail.com")
+                                        )
+                                    )
+                                }
+                            },
+                            trailing = {
+                                TsIcon(resId = R.drawable.ic_ts_chev, contentDescription = null, size = 16.dp, tint = c.on2)
+                            }
+                        )
+                    }
+                    TsSectionHeader(title = "License")
+                    TsList {
+                        TsRow(
+                            iconRes = R.drawable.ic_ts_check,
+                            title = "Apache-2.0 License",
+                            subtitle = "Open-source local file transfer",
+                            showDivider = false
+                        )
+                    }
+                    TsButton(
+                        text = "Done",
+                        kind = TsButtonKind.Tonal,
+                        onClick = { showAboutAppSheet = false },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 4.dp, bottom = 16.dp)
+                    )
+                }
+            }
+        }
     }
 }
 

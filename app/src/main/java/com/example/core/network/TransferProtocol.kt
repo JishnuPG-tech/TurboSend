@@ -97,8 +97,19 @@ data class CompleteResponseDto(
     val status: String // "ok" or "mismatch"
 )
 
+@Serializable
+data class HelloRequestDto(
+    val id: String,
+    val name: String,
+    val type: String = "Phone",
+    val port: Int = 53317,
+    val fp: String = "",
+    val token: String = ""
+)
+
 data class ReceiveCallbacks(
     val onOfferReceived: (IncomingOffer) -> Unit,
+    val onPeerHello: ((Peer) -> Unit)? = null,
     val onDirectLinkOffered: ((String, String) -> Unit)? = null,
     val onOfferExpired: (String) -> Unit,
     val onReceiveStarted: (sessionId: String, offer: IncomingOffer) -> Unit,
@@ -255,6 +266,9 @@ class TransferProtocolServer(
             val contentLength = headers["content-length"]?.toLongOrNull() ?: 0L
 
             when {
+                method == "POST" && path == "/v1/hello" -> {
+                    handleHelloPost(remoteIp, input, contentLength, output)
+                }
                 method == "POST" && path == "/v1/offer" -> {
                     handleOfferPost(remoteIp, input, contentLength, output)
                 }
@@ -282,6 +296,35 @@ class TransferProtocolServer(
                 }
                 else -> writeJson(output, 404, """{"error":"not_found"}""")
             }
+        }
+    }
+
+    private fun handleHelloPost(
+        remoteIp: String,
+        input: InputStream,
+        contentLength: Long,
+        output: BufferedOutputStream
+    ) {
+        val bodyStr = if (contentLength in 1..4096) {
+            readExactBytes(input, contentLength.toInt()).toString(Charsets.UTF_8)
+        } else {
+            ""
+        }
+        val req = runCatching { ProtocolJson.decodeFromString<HelloRequestDto>(bodyStr) }.getOrNull()
+        if (req != null) {
+            val peer = Peer(
+                id = req.id.ifBlank { remoteIp },
+                name = req.name.ifBlank { "Receiver" },
+                type = if (req.type.equals("PC", ignoreCase = true)) DeviceType.Pc else DeviceType.Phone,
+                addresses = listOf(remoteIp),
+                port = req.port,
+                fingerprint = req.fp,
+                fastLink = true
+            )
+            callbacks.onPeerHello?.invoke(peer)
+            writeJson(output, 200, """{"ok":true}""")
+        } else {
+            writeJson(output, 400, """{"error":"invalid_hello"}""")
         }
     }
 
@@ -681,6 +724,42 @@ class TransferProtocolClient(
             .readTimeout(30, TimeUnit.SECONDS)
             .writeTimeout(30, TimeUnit.SECONDS)
             .build()
+    }
+
+    fun sendHello(
+        targetIp: String,
+        targetPort: Int,
+        selfId: String,
+        selfName: String,
+        selfPort: Int,
+        fingerprint: String,
+        token: String
+    ): Boolean {
+        val dummyPeer = Peer(
+            id = "group-owner",
+            name = "Group Owner",
+            type = DeviceType.Phone,
+            addresses = listOf(targetIp),
+            port = targetPort,
+            fingerprint = fingerprint,
+            fastLink = true
+        )
+        val httpClient = buildClientForPeer(dummyPeer)
+        val reqDto = HelloRequestDto(
+            id = selfId,
+            name = selfName,
+            type = "Phone",
+            port = selfPort,
+            fp = fingerprint,
+            token = token
+        )
+        val req = Request.Builder()
+            .url("https://$targetIp:$targetPort/v1/hello")
+            .post(ProtocolJson.encodeToString(reqDto).toRequestBody(jsonMediaType))
+            .build()
+        return runCatching {
+            httpClient.newCall(req).execute().use { it.isSuccessful }
+        }.getOrDefault(false)
     }
 
     fun sendOffer(

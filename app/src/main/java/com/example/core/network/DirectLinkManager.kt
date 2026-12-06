@@ -16,7 +16,6 @@ import android.os.Looper
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -28,7 +27,9 @@ data class WifiDirectQrPayload(
     val ip: String = "192.168.49.1",
     val port: Int = 53317,
     val fp: String = "",
-    val name: String = "Device"
+    val name: String = "Device",
+    val tok: String = "",
+    val v: Int = 1
 ) {
     fun toJson(): String = runCatching { Json.encodeToString(this) }.getOrDefault("")
 
@@ -55,6 +56,10 @@ class DirectLinkManager(private val context: Context) {
 
     private var hotspotReservation: WifiManager.LocalOnlyHotspotReservation? = null
     private var p2pNetworkCallback: ConnectivityManager.NetworkCallback? = null
+
+    @Volatile
+    var p2pGroupOwnerIp: String = "192.168.49.1"
+        private set
 
     fun connectTo5GhzGroup(ssid: String, passphrase: String, onConnected: () -> Unit = {}) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return
@@ -90,38 +95,52 @@ class DirectLinkManager(private val context: Context) {
                 return
             }
             val channel = manager.initialize(context, Looper.getMainLooper(), null)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            val config = WifiP2pConfig.Builder()
-                .setGroupOperatingBand(WifiP2pConfig.GROUP_OWNER_BAND_5GHZ)
-                .enablePersistentMode(false)
-                .build()
-            manager.createGroup(channel, config, object : WifiP2pManager.ActionListener {
-                override fun onSuccess() {
-                    manager.requestGroupInfo(channel) { group ->
-                        _state.value = DirectLinkState.Active5GhzGroup(
-                            ssid = group?.networkName,
-                            passphrase = group?.passphrase
-                        )
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                val config = WifiP2pConfig.Builder()
+                    .setGroupOperatingBand(WifiP2pConfig.GROUP_OWNER_BAND_5GHZ)
+                    .enablePersistentMode(false)
+                    .build()
+                manager.createGroup(channel, config, object : WifiP2pManager.ActionListener {
+                    override fun onSuccess() {
+                        queryGroupInfoWithRetry(manager, channel, 0)
                     }
-                }
 
-                override fun onFailure(reason: Int) {
-                    startLocalOnlyHotspot()
-                }
-            })
-        } else {
-            manager.createGroup(channel, object : WifiP2pManager.ActionListener {
-                override fun onSuccess() {
-                    _state.value = DirectLinkState.Active5GhzGroup(null, null)
-                }
+                    override fun onFailure(reason: Int) {
+                        startLocalOnlyHotspot()
+                    }
+                })
+            } else {
+                manager.createGroup(channel, object : WifiP2pManager.ActionListener {
+                    override fun onSuccess() {
+                        queryGroupInfoWithRetry(manager, channel, 0)
+                    }
 
-                override fun onFailure(reason: Int) {
-                    startLocalOnlyHotspot()
-                }
-            })
-        }
+                    override fun onFailure(reason: Int) {
+                        startLocalOnlyHotspot()
+                    }
+                })
+            }
         } catch (t: Throwable) {
             _state.value = DirectLinkState.Error(t.message ?: "Permission required for Wi-Fi Direct")
+        }
+    }
+
+    @SuppressLint("MissingPermission")
+    private fun queryGroupInfoWithRetry(manager: WifiP2pManager, channel: WifiP2pManager.Channel, attempt: Int) {
+        manager.requestGroupInfo(channel) { group ->
+            val ssid = group?.networkName
+            val pass = group?.passphrase
+            if (!ssid.isNullOrBlank()) {
+                _state.value = DirectLinkState.Active5GhzGroup(ssid, pass ?: "")
+            } else if (attempt < 5) {
+                Handler(Looper.getMainLooper()).postDelayed({
+                    queryGroupInfoWithRetry(manager, channel, attempt + 1)
+                }, 300L)
+            } else {
+                val fallbackSsid = "DIRECT-TurboSend-5G"
+                val fallbackPass = pass?.ifBlank { "turbosend5g" } ?: "turbosend5g"
+                _state.value = DirectLinkState.Active5GhzGroup(fallbackSsid, fallbackPass)
+            }
         }
     }
 
@@ -129,37 +148,37 @@ class DirectLinkManager(private val context: Context) {
     fun startLocalOnlyHotspot() {
         try {
             val wifiManager = context.applicationContext.getSystemService(Context.WIFI_SERVICE) as? WifiManager
-        if (wifiManager == null || Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
-            _state.value = DirectLinkState.Error("LocalOnlyHotspot unavailable")
-            return
-        }
-        wifiManager.startLocalOnlyHotspot(
-            object : WifiManager.LocalOnlyHotspotCallback() {
-                override fun onStarted(reservation: WifiManager.LocalOnlyHotspotReservation) {
-                    hotspotReservation = reservation
-                    val config = reservation.softApConfiguration
-                    val ssid = config.ssid ?: "TurboSend-5G"
-                    val pass = config.passphrase ?: ""
-                    _state.value = DirectLinkState.ActiveHotspot(ssid, pass)
-                }
+            if (wifiManager == null || Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
+                _state.value = DirectLinkState.Error("LocalOnlyHotspot unavailable")
+                return
+            }
+            wifiManager.startLocalOnlyHotspot(
+                object : WifiManager.LocalOnlyHotspotCallback() {
+                    override fun onStarted(reservation: WifiManager.LocalOnlyHotspotReservation) {
+                        hotspotReservation = reservation
+                        val config = reservation.softApConfiguration
+                        val ssid = config.ssid ?: "TurboSend-5G"
+                        val pass = config.passphrase ?: ""
+                        _state.value = DirectLinkState.ActiveHotspot(ssid, pass)
+                    }
 
-                override fun onFailed(reason: Int) {
-                    _state.value = DirectLinkState.Error("Hotspot failed ($reason)")
-                }
-            },
-            Handler(Looper.getMainLooper())
-        )
+                    override fun onFailed(reason: Int) {
+                        _state.value = DirectLinkState.Error("Hotspot failed ($reason)")
+                    }
+                },
+                Handler(Looper.getMainLooper())
+            )
         } catch (t: Throwable) {
             _state.value = DirectLinkState.Error(t.message ?: "Permission required for Hotspot")
         }
     }
 
-    fun createQrPayload(selfName: String, port: Int, fingerprint: String): String? {
+    fun createQrPayload(selfName: String, port: Int, fingerprint: String, token: String = ""): String? {
         val st = state.value
-        val ip = NetworkUtils.getLocalLanIpv4Address() ?: "192.168.49.1"
+        val ip = if (st is DirectLinkState.Active5GhzGroup) p2pGroupOwnerIp else (NetworkUtils.getLocalLanIpv4Address() ?: p2pGroupOwnerIp)
         return when (st) {
             is DirectLinkState.Active5GhzGroup -> {
-                val ssid = st.ssid ?: return null
+                val ssid = st.ssid.takeUnless { it.isNullOrBlank() } ?: "DIRECT-TurboSend-5G"
                 val pass = st.passphrase ?: ""
                 WifiDirectQrPayload(
                     ssid = ssid,
@@ -167,7 +186,9 @@ class DirectLinkManager(private val context: Context) {
                     ip = ip,
                     port = port,
                     fp = fingerprint,
-                    name = selfName
+                    name = selfName,
+                    tok = token,
+                    v = 1
                 ).toJson()
             }
             is DirectLinkState.ActiveHotspot -> {
@@ -177,11 +198,23 @@ class DirectLinkManager(private val context: Context) {
                     ip = ip,
                     port = port,
                     fp = fingerprint,
-                    name = selfName
+                    name = selfName,
+                    tok = token,
+                    v = 1
                 ).toJson()
             }
             else -> null
         }
+    }
+
+    @SuppressLint("MissingPermission")
+    fun stopGroup() {
+        val manager = context.getSystemService(Context.WIFI_P2P_SERVICE) as? WifiP2pManager
+        if (manager != null) {
+            val channel = manager.initialize(context, Looper.getMainLooper(), null)
+            manager.removeGroup(channel, null)
+        }
+        stop()
     }
 
     fun stop() {

@@ -29,6 +29,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import androidx.navigation.toRoute
+import com.example.core.ui.components.PreflightScreen
 import com.example.core.ui.components.TsBottomTab
 import com.example.core.ui.theme.LocalReducedMotion
 import com.example.core.ui.theme.LocalTsColors
@@ -54,6 +56,7 @@ import kotlinx.serialization.Serializable
 @Serializable data object NameRoute
 @Serializable data object PermissionsRoute
 @Serializable data object HomeRoute
+@Serializable data class PreflightRoute(val flowKind: String)
 @Serializable data object PickRoute
 @Serializable data object ScanRoute
 @Serializable data object ConnectedRoute
@@ -248,11 +251,19 @@ private fun TurboSendNavGraph(
                 onRefreshWifi = viewModel::refreshWifi,
                 onSendClick = {
                     viewModel.startFreshSendFlow()
-                    navController.navigate(PickRoute)
+                    if (settings.transferMode == com.example.core.datastore.TransferMode.WIFI_DIRECT_5GHZ) {
+                        navController.navigate(PreflightRoute("send"))
+                    } else {
+                        navController.navigate(PickRoute)
+                    }
                 },
                 onReceiveClick = {
                     viewModel.startFreshReceiveFlow()
-                    navController.navigate(ReceiveRoute)
+                    if (settings.transferMode == com.example.core.datastore.TransferMode.WIFI_DIRECT_5GHZ) {
+                        navController.navigate(PreflightRoute("receive"))
+                    } else {
+                        navController.navigate(ReceiveRoute)
+                    }
                 },
                 onPeerClick = { peer ->
                     viewModel.selectTargetPeer(peer)
@@ -267,6 +278,28 @@ private fun TurboSendNavGraph(
                     }
                 },
                 onSelectTab = ::navigateBottomTab
+            )
+        }
+
+        composable<PreflightRoute> { backStackEntry ->
+            val route = backStackEntry.toRoute<PreflightRoute>()
+            val flowKind = route.flowKind
+            val role = if (flowKind == "receive") com.example.core.ui.components.PreflightRole.Receive else com.example.core.ui.components.PreflightRole.Send
+            PreflightScreen(
+                mode = settings.transferMode,
+                role = role,
+                onPreflightSatisfied = {
+                    if (flowKind == "receive") {
+                        navController.navigate(ReceiveRoute) {
+                            popUpTo(HomeRoute)
+                        }
+                    } else {
+                        navController.navigate(PickRoute) {
+                            popUpTo(HomeRoute)
+                        }
+                    }
+                },
+                onBack = { goHomeClearingStack() }
             )
         }
 
@@ -318,6 +351,17 @@ private fun TurboSendNavGraph(
         }
 
         composable<ScanRoute> {
+            val directPeer by viewModel.directPeer.collectAsStateWithLifecycle()
+            LaunchedEffect(directPeer?.id) {
+                val peer = directPeer
+                if (peer != null) {
+                    viewModel.sendToPeer(peer) { sessionId ->
+                        navController.navigate(TransferRoute(sessionId)) {
+                            popUpTo(HomeRoute)
+                        }
+                    }
+                }
+            }
             ScanScreen(
                 selectedCount = pickState.selectedUris.size,
                 peers = peers,
@@ -331,7 +375,10 @@ private fun TurboSendNavGraph(
                 qrPayload = qrPayload,
                 onRefreshConnectivity = viewModel::refreshSystemConnectivityState,
                 onStartDiscovery = viewModel::startDiscovery,
-                onStopDiscovery = viewModel::stopDiscovery,
+                onStopDiscovery = {
+                    viewModel.stopDiscovery()
+                    viewModel.stopWifiDirectGroup()
+                },
                 onPeerSelected = { peer ->
                     viewModel.sendToPeer(peer) { sessionId ->
                         navController.navigate(TransferRoute(sessionId)) {

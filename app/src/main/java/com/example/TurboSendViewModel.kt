@@ -95,6 +95,7 @@ class TurboSendViewModel(application: Application) : AndroidViewModel(applicatio
     val activeTransfer: StateFlow<ActiveTransferState?> = coordinator.activeTransfer
     val completedSummary: StateFlow<ActiveTransferState?> = coordinator.completedSummary
     val peerOfferStatus: StateFlow<Map<String, PeerOfferStatus>> = coordinator.peerOfferStatus
+    val directPeer: StateFlow<Peer?> = coordinator.directPeer
     val webShareState: StateFlow<WebShareState> = app.webShareServer.state
 
     val historyRecords: StateFlow<List<HistoryRecord>> = historyRepo.records
@@ -112,7 +113,7 @@ class TurboSendViewModel(application: Application) : AndroidViewModel(applicatio
     val isWifiOn = MutableStateFlow(true)
     val isLocationOn = MutableStateFlow(true)
     val isHotspotOn = MutableStateFlow(true)
-    val wifiDirectQrPayload = MutableStateFlow<String?>(null)
+    val wifiDirectQrPayload: StateFlow<String?> = coordinator.wifiDirectQrPayload
 
     // Track user-picked URIs from system document & photo pickers for current session
     private val sessionAddedFiles = MutableStateFlow<List<SharedItem>>(emptyList())
@@ -341,30 +342,40 @@ class TurboSendViewModel(application: Application) : AndroidViewModel(applicatio
         isWifiOn.value = com.example.core.network.NetworkUtils.isWifiEnabled(context)
         isLocationOn.value = com.example.core.network.NetworkUtils.isLocationEnabled(context)
         isHotspotOn.value = com.example.core.network.NetworkUtils.isHotspotActive(context)
-        if (settings.value.transferMode == com.example.core.datastore.TransferMode.WIFI_DIRECT_5GHZ) {
-            wifiDirectQrPayload.value = coordinator.getWifiDirectQrPayload(settings.value.displayName)
-        } else {
-            wifiDirectQrPayload.value = null
-        }
     }
 
     fun connectViaQrPayload(payloadJson: String, onConnected: (Peer) -> Unit) {
         val payload = com.example.core.network.WifiDirectQrPayload.fromJson(payloadJson) ?: return
         coordinator.connectToWifiDirectGroup(payload.ssid, payload.pass) {
-            val peer = Peer(
-                id = "p2p-${payload.name}",
-                name = payload.name,
-                type = com.example.core.domain.DeviceType.Phone,
-                addresses = listOf(payload.ip),
-                port = payload.port,
+            coordinator.sendHelloToSender(
+                targetIp = payload.ip,
+                targetPort = payload.port,
                 fingerprint = payload.fp,
-                fastLink = true
-            )
-            viewModelScope.launch(kotlinx.coroutines.Dispatchers.Main) {
-                _targetPeer.value = peer
-                onConnected(peer)
+                token = payload.tok
+            ) {
+                val peer = Peer(
+                    id = "p2p-${payload.name}",
+                    name = payload.name,
+                    type = com.example.core.domain.DeviceType.Phone,
+                    addresses = listOf(payload.ip),
+                    port = payload.port,
+                    fingerprint = payload.fp,
+                    fastLink = true
+                )
+                viewModelScope.launch(kotlinx.coroutines.Dispatchers.Main) {
+                    _targetPeer.value = peer
+                    onConnected(peer)
+                }
             }
         }
+    }
+
+    fun start5GhzWifiDirectGroup() {
+        coordinator.start5GhzWifiDirectGroup()
+    }
+
+    fun stopWifiDirectGroup() {
+        coordinator.stopWifiDirectGroup()
     }
 
     fun setReceiveVisible(visible: Boolean) {

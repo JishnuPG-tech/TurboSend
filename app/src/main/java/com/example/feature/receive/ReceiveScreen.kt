@@ -1,7 +1,9 @@
 package com.example.feature.receive
 
 import android.app.Activity
+import android.content.Intent
 import android.net.Uri
+import android.provider.Settings
 import android.view.WindowManager
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -28,18 +30,13 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import android.content.Intent
-import android.provider.Settings
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
-import com.example.core.datastore.TransferMode
-import com.example.core.ui.components.QrScannerDialog
-import com.example.core.ui.components.SystemRequirementCard
 import com.example.R
+import com.example.core.datastore.TransferMode
 import com.example.core.domain.Formatters
 import com.example.core.domain.IncomingOffer
 import com.example.core.network.NetworkUtils
+import com.example.core.ui.components.QrScannerView
+import com.example.core.ui.components.SystemRequirementCard
 import com.example.core.ui.components.TsBadge
 import com.example.core.ui.components.TsBadgeVariant
 import com.example.core.ui.components.TsButton
@@ -77,7 +74,6 @@ fun ReceiveScreen(
     val c = LocalTsColors.current
     val t = LocalTsType.current
     val context = LocalContext.current
-    var showScanner by remember { mutableStateOf(false) }
 
     // Keep screen awake while waiting for incoming files (PRD 5.10)
     DisposableEffect(Unit) {
@@ -89,16 +85,6 @@ fun ReceiveScreen(
             window?.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
             onStopListening()
         }
-    }
-
-    if (showScanner) {
-        QrScannerDialog(
-            onDismiss = { showScanner = false },
-            onQrScanned = { raw ->
-                showScanner = false
-                onQrScanned(raw)
-            }
-        )
     }
 
     BackHandler {
@@ -138,6 +124,48 @@ fun ReceiveScreen(
                             modifier = Modifier.padding(bottom = 16.dp)
                         )
                     }
+
+                    TsCard(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(bottom = 16.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            TsSkeletonBox(modifier = Modifier.size(44.dp), radius = 14.dp)
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                TsSkeletonBox(
+                                    modifier = Modifier
+                                        .fillMaxWidth(0.60f)
+                                        .height(13.dp),
+                                    radius = 8.dp
+                                )
+                                TsSkeletonBox(
+                                    modifier = Modifier
+                                        .fillMaxWidth(0.40f)
+                                        .height(10.dp),
+                                    radius = 8.dp
+                                )
+                            }
+                        }
+                    }
+
+                    TsSectionHeader(
+                        title = stringResource(R.string.section_files),
+                        hint = stringResource(R.string.receive_waiting_hint)
+                    )
+
+                    TsList {
+                        TsSkeletonRow(showDivider = true)
+                        TsSkeletonRow(showDivider = true)
+                        TsSkeletonRow(showDivider = false)
+                    }
                 } else {
                     if (!isWifiOn || !isLocationOn) {
                         val title = if (!isWifiOn) "Wi-Fi Disabled" else "Location Disabled"
@@ -154,56 +182,10 @@ fun ReceiveScreen(
                         )
                     }
 
-                    TsButton(
-                        text = "Scan Sender QR Code",
-                        kind = TsButtonKind.Primary,
-                        leadingIcon = R.drawable.ic_ts_send,
-                        onClick = { showScanner = true },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(bottom = 16.dp)
+                    QrScannerView(
+                        onQrScanned = onQrScanned,
+                        modifier = Modifier.padding(bottom = 16.dp)
                     )
-                }
-                TsCard(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(bottom = 16.dp)
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        TsSkeletonBox(modifier = Modifier.size(44.dp), radius = 14.dp)
-                        Column(
-                            modifier = Modifier.weight(1f),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            TsSkeletonBox(
-                                modifier = Modifier
-                                    .fillMaxWidth(0.60f)
-                                    .height(13.dp),
-                                radius = 8.dp
-                            )
-                            TsSkeletonBox(
-                                modifier = Modifier
-                                    .fillMaxWidth(0.40f)
-                                    .height(10.dp),
-                                radius = 8.dp
-                            )
-                        }
-                    }
-                }
-
-                TsSectionHeader(
-                    title = stringResource(R.string.section_files),
-                    hint = stringResource(R.string.receive_waiting_hint)
-                )
-
-                TsList {
-                    TsSkeletonRow(showDivider = true)
-                    TsSkeletonRow(showDivider = true)
-                    TsSkeletonRow(showDivider = false)
                 }
 
                 Text(

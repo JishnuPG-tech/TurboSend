@@ -14,6 +14,7 @@ import com.example.core.domain.SharedItem
 import com.example.core.domain.TransferDirection
 import com.example.core.domain.TransferStatus
 import com.example.core.network.DirectLinkManager
+import com.example.core.network.DirectLinkState
 import com.example.core.network.NsdDiscoveryManager
 import com.example.core.network.RustTransferBridge
 import com.example.core.network.TlsIdentityManager
@@ -28,9 +29,12 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -72,6 +76,24 @@ class TransferCoordinator(
     private val _peerOfferStatus = MutableStateFlow<Map<String, PeerOfferStatus>>(emptyMap())
     val peerOfferStatus: StateFlow<Map<String, PeerOfferStatus>> = _peerOfferStatus.asStateFlow()
 
+    private val _directPeer = MutableStateFlow<Peer?>(null)
+    val directPeer: StateFlow<Peer?> = _directPeer.asStateFlow()
+
+    val directLinkState: StateFlow<DirectLinkState> = directLinkManager.state
+
+    val wifiDirectQrPayload: StateFlow<String?> = combine(
+        directLinkManager.state,
+        settingsRepository.settingsFlow
+    ) { directState, settings ->
+        if (settings.transferMode == com.example.core.datastore.TransferMode.WIFI_DIRECT_5GHZ) {
+            val port = server.boundPort.takeIf { it > 0 } ?: TransferProtocolServer.DEFAULT_PORT
+            val fp = tlsManager.getFingerprint()
+            directLinkManager.createQrPayload(settings.displayName, port, fp)
+        } else {
+            null
+        }
+    }.stateIn(scope, SharingStarted.Eagerly, null)
+
     // Track whether the Receive screen is currently open (v1: incoming offers accepted while Receive is visible)
     @Volatile
     private var receiveScreenActive = false
@@ -103,6 +125,9 @@ class TransferCoordinator(
         callbacks = ReceiveCallbacks(
             onOfferReceived = { offer ->
                 _incomingOffer.value = offer
+            },
+            onPeerHello = { peer ->
+                _directPeer.value = peer
             },
             onDirectLinkOffered = { ssid, pass ->
                 DirectLinkManager(context).connectTo5GhzGroup(ssid, pass)
@@ -146,13 +171,9 @@ class TransferCoordinator(
             val settings = settingsRepository.settingsFlow.first()
             val deviceId = settingsRepository.ensureDeviceId()
             val port = server.start(TransferProtocolServer.DEFAULT_PORT)
-            scope.launch(Dispatchers.IO) {
-                runCatching {
-                    val saveDir = java.io.File(context.filesDir, "quic_recv").apply { mkdirs() }
-                    RustTransferBridge.startQuicServer(53318, saveDir.absolutePath)
-                }
+            if (settings.transferMode == com.example.core.datastore.TransferMode.WIFI_DIRECT_5GHZ) {
+                runCatching { directLinkManager.start5GhzWifiDirectGroup() }
             }
-            runCatching { DirectLinkManager(context).start5GhzWifiDirectGroup() }
             val fp = tlsManager.getFingerprint()
             discoveryManager.startDiscovery(
                 selfId = deviceId,
@@ -162,6 +183,41 @@ class TransferCoordinator(
                 fastLink = settings.fastLink
             )
         }
+    }
+
+    fun sendHelloToSender(
+        targetIp: String,
+        targetPort: Int,
+        fingerprint: String,
+        token: String,
+        onSuccess: () -> Unit
+    ) {
+        scope.launch {
+            val settings = settingsRepository.settingsFlow.first()
+            val deviceId = settingsRepository.ensureDeviceId()
+            val selfPort = server.start(TransferProtocolServer.DEFAULT_PORT)
+            val ok = client.sendHello(
+                targetIp = targetIp,
+                targetPort = targetPort,
+                selfId = deviceId,
+                selfName = settings.displayName,
+                selfPort = selfPort,
+                fingerprint = fingerprint,
+                token = token
+            )
+            if (ok) {
+                scope.launch(Dispatchers.Main) { onSuccess() }
+            }
+        }
+    }
+
+    fun start5GhzWifiDirectGroup() {
+        directLinkManager.start5GhzWifiDirectGroup()
+    }
+
+    fun stopWifiDirectGroup() {
+        directLinkManager.stopGroup()
+        _directPeer.value = null
     }
 
     fun stopDiscoverySession() {

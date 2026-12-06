@@ -6,28 +6,37 @@ import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.example.PickTab
@@ -39,6 +48,10 @@ import com.example.core.domain.Formatters
 import com.example.core.domain.Peer
 import com.example.core.ui.components.QrCodeView
 import com.example.core.ui.components.SystemRequirementCard
+import com.example.core.ui.components.TsButton
+import com.example.core.ui.components.TsButtonKind
+import com.example.core.ui.components.TsCard
+import com.example.core.ui.components.TsIconTile
 import com.example.core.ui.components.TsBasket
 import com.example.core.ui.components.TsCard
 import com.example.core.ui.components.TsChips
@@ -138,7 +151,6 @@ fun PickScreen(
                 )
             }
 
-            // Decision D7 & Play Policy: system picker cells in the exact TsPickCell style
             when (state.activeTab) {
                 PickTab.Files -> {
                     item(key = "add_files_cell") {
@@ -283,6 +295,69 @@ fun ScanScreen(
                         modifier = Modifier.padding(bottom = 16.dp)
                     )
                 }
+
+                val hint = when {
+                    !isWifiAvailable -> null
+                    peers.isNotEmpty() -> stringResource(R.string.hint_tap_one_to_send)
+                    timedOutEmpty -> stringResource(R.string.hint_no_one_yet)
+                    else -> stringResource(R.string.hint_looking_quietly)
+                }
+                TsSectionHeader(
+                    title = stringResource(R.string.section_nearby_devices),
+                    hint = hint
+                )
+
+                TsList {
+                    when {
+                        !isWifiAvailable -> {
+                            TsRow(
+                                iconRes = R.drawable.ic_ts_wifi,
+                                title = stringResource(R.string.state_wifi_off_title),
+                                subtitle = stringResource(R.string.state_wifi_off_sub),
+                                showDivider = false,
+                                onClick = {
+                                    runCatching { context.startActivity(Intent(Settings.ACTION_WIFI_SETTINGS)) }
+                                },
+                                trailing = {
+                                    TsIcon(R.drawable.ic_ts_chev, null, size = 18.dp, tint = c.on2)
+                                }
+                            )
+                        }
+                        peers.isEmpty() -> {
+                            TsSkeletonRow(showDivider = true)
+                            TsSkeletonRow(showDivider = true)
+                            TsSkeletonRow(showDivider = false)
+                        }
+                        else -> {
+                            peers.forEachIndexed { idx, peer ->
+                                val status = offerStatuses[peer.id]
+                                val sub = when (status) {
+                                    PeerOfferStatus.Waiting -> stringResource(R.string.scan_waiting_accept)
+                                    PeerOfferStatus.Declined -> stringResource(R.string.scan_declined)
+                                    null -> peerSubtitle(peer)
+                                }
+                                TsRow(
+                                    iconRes = Formatters.iconResForDevice(peer.type),
+                                    title = peer.name,
+                                    subtitle = sub,
+                                    greenIcon = true,
+                                    showDivider = idx < peers.lastIndex,
+                                    riseIndex = idx,
+                                    onClick = { onPeerSelected(peer) },
+                                    testTag = "scan_peer_row_$idx",
+                                    trailing = {
+                                        TsIcon(
+                                            resId = R.drawable.ic_ts_chev,
+                                            contentDescription = null,
+                                            size = 18.dp,
+                                            tint = c.on2
+                                        )
+                                    }
+                                )
+                            }
+                        }
+                    }
+                }
             } else {
                 if (!isWifiOn || !isLocationOn) {
                     val title = if (!isWifiOn) "Wi-Fi Disabled" else "Location Disabled"
@@ -299,92 +374,111 @@ fun ScanScreen(
                     )
                 }
 
-                if (!qrPayload.isNullOrBlank()) {
+                val payload = qrPayload
+                if (!payload.isNullOrBlank()) {
                     TsCard(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(bottom = 16.dp)
                     ) {
                         Column(
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 12.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                            verticalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
                             Text(
-                                text = "Wi-Fi Direct 5GHz QR Code",
+                                text = "Scan to connect",
                                 style = t.cardTitleStrong,
                                 color = c.on
                             )
-                            QrCodeView(
-                                content = qrPayload,
-                                size = 180.dp
-                            )
                             Text(
-                                text = "Scan this QR code from the receiving phone to connect directly.",
+                                text = "Open TurboSend on receiving phone and scan this code to join direct connection.",
                                 style = t.caption,
-                                color = c.on2
+                                color = c.on2,
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier.padding(horizontal = 12.dp)
+                            )
+                            QrCodeView(
+                                content = payload,
+                                size = 210.dp
+                            )
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(8.dp)
+                                        .clip(CircleShape)
+                                        .background(c.sec)
+                                )
+                                Text(
+                                    text = "Waiting for receiver to connect...",
+                                    style = t.caption,
+                                    color = c.on
+                                )
+                            }
+                        }
+                    }
+
+                    TsCard(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(bottom = 16.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            TsIconTile(iconRes = R.drawable.ic_ts_lock)
+                            Text(
+                                text = "Connection details are shown only for this session. Keep this screen open until receiver connects.",
+                                style = t.caption,
+                                color = c.on2,
+                                modifier = Modifier.weight(1f)
                             )
                         }
                     }
-                }
-            }
-
-            val hint = when {
-                !isWifiAvailable -> null
-                peers.isNotEmpty() -> stringResource(R.string.hint_tap_one_to_send)
-                timedOutEmpty -> stringResource(R.string.hint_no_one_yet)
-                else -> stringResource(R.string.hint_looking_quietly)
-            }
-            TsSectionHeader(
-                title = stringResource(R.string.section_nearby_devices),
-                hint = hint
-            )
-
-            TsList {
-                when {
-                    !isWifiAvailable -> {
-                        TsRow(
-                            iconRes = R.drawable.ic_ts_wifi,
-                            title = stringResource(R.string.state_wifi_off_title),
-                            subtitle = stringResource(R.string.state_wifi_off_sub),
-                            showDivider = false,
-                            onClick = {
-                                runCatching { context.startActivity(Intent(Settings.ACTION_WIFI_SETTINGS)) }
-                            },
-                            trailing = {
-                                TsIcon(R.drawable.ic_ts_chev, null, size = 18.dp, tint = c.on2)
-                            }
-                        )
-                    }
-                    peers.isEmpty() -> {
-                        TsSkeletonRow(showDivider = true)
-                        TsSkeletonRow(showDivider = true)
-                        TsSkeletonRow(showDivider = false)
-                    }
-                    else -> {
-                        peers.forEachIndexed { idx, peer ->
-                            val status = offerStatuses[peer.id]
-                            val sub = when (status) {
-                                PeerOfferStatus.Waiting -> stringResource(R.string.scan_waiting_accept)
-                                PeerOfferStatus.Declined -> stringResource(R.string.scan_declined)
-                                null -> peerSubtitle(peer)
-                            }
-                            TsRow(
-                                iconRes = Formatters.iconResForDevice(peer.type),
-                                title = peer.name,
-                                subtitle = sub,
-                                greenIcon = true,
-                                showDivider = idx < peers.lastIndex,
-                                riseIndex = idx,
-                                onClick = { onPeerSelected(peer) },
-                                testTag = "scan_peer_row_$idx",
-                                trailing = {
-                                    TsIcon(
-                                        resId = R.drawable.ic_ts_chev,
-                                        contentDescription = null,
-                                        size = 18.dp,
-                                        tint = c.on2
-                                    )
+                } else {
+                    TsCard(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(bottom = 16.dp)
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 24.dp, horizontal = 16.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            CircularProgressIndicator(
+                                color = c.pri,
+                                modifier = Modifier.size(36.dp)
+                            )
+                            Text(
+                                text = "Creating 5GHz Wi-Fi Direct Connection...",
+                                style = t.cardTitleStrong,
+                                color = c.on,
+                                textAlign = TextAlign.Center
+                            )
+                            Text(
+                                text = "Initializing secure high-speed P2P link. The connection QR code will appear automatically.",
+                                style = t.caption,
+                                color = c.on2,
+                                textAlign = TextAlign.Center
+                            )
+                            Spacer(Modifier.height(4.dp))
+                            TsButton(
+                                text = "Retry Connection",
+                                kind = TsButtonKind.Outline,
+                                compact = true,
+                                onClick = {
+                                    onRefreshConnectivity()
+                                    onStartDiscovery()
                                 }
                             )
                         }

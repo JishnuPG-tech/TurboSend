@@ -113,11 +113,13 @@ fun SettingsScreen(
             )
 
             TsSectionHeader(title = stringResource(R.string.section_transfers))
-            val modeLabels = listOf("Hotspot 5GHz", "Wi-Fi Direct 5GHz")
+            val isP2pSupported = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
+            val modeLabels = listOf("Hotspot 5GHz", if (isP2pSupported) "Wi-Fi Direct 5GHz" else "Wi-Fi Direct (N/A)")
             TsSegmented(
                 items = modeLabels,
-                selectedIndex = if (settings.transferMode == TransferMode.HOTSPOT_5GHZ) 0 else 1,
+                selectedIndex = if (settings.transferMode == TransferMode.HOTSPOT_5GHZ || !isP2pSupported) 0 else 1,
                 onSelect = { idx ->
+                    if (idx == 1 && !isP2pSupported) return@TsSegmented
                     val mode = if (idx == 0) TransferMode.HOTSPOT_5GHZ else TransferMode.WIFI_DIRECT_5GHZ
                     onTransferModeChange(mode)
                 },
@@ -125,10 +127,10 @@ fun SettingsScreen(
                 tagPrefix = "settings_transfer_mode"
             )
             Text(
-                text = if (settings.transferMode == TransferMode.HOTSPOT_5GHZ) {
-                    "Hotspot 5GHz: No QR code scanner needed. Prompts to turn on hotspot if disabled."
-                } else {
-                    "Wi-Fi Direct 5GHz: Displays QR Code on Send and launches Camera Scanner on Receive. Prompts to enable Wi-Fi & Location."
+                text = when {
+                    !isP2pSupported -> "Wi-Fi Direct requires Android 10+. Hotspot mode is active."
+                    settings.transferMode == TransferMode.HOTSPOT_5GHZ -> "Hotspot 5GHz: No QR code scanner needed. Prompts to turn on hotspot if disabled."
+                    else -> "Wi-Fi Direct 5GHz: Displays QR Code on Send and launches Camera Scanner on Receive. Prompts to enable Wi-Fi & Location."
                 },
                 style = t.caption,
                 color = c.on2,

@@ -66,4 +66,41 @@ class TurboSendUnitTest {
         assertEquals(1, state.completedFileCount)
         assertEquals(26, state.files[1].percent)
     }
+
+    @Test
+    fun wifiDirectQrPayload_serializesAndDeserializesCorrectly() {
+        val payload = com.example.core.network.WifiDirectQrPayload(
+            ssid = "DIRECT-AB-TurboSend",
+            pass = "secret123",
+            ip = "192.168.49.1",
+            port = 53317,
+            fp = "abc123def456",
+            name = "Pixel 8",
+            tok = "token-xyz",
+            v = 1
+        )
+        val json = payload.toJson()
+        org.junit.Assert.assertTrue(json.contains("DIRECT-AB-TurboSend"))
+        val parsed = com.example.core.network.WifiDirectQrPayload.fromJson(json)
+        org.junit.Assert.assertNotNull(parsed)
+        assertEquals("DIRECT-AB-TurboSend", parsed?.ssid)
+        assertEquals("secret123", parsed?.pass)
+        assertEquals("192.168.49.1", parsed?.ip)
+        assertEquals(53317, parsed?.port)
+        assertEquals("abc123def456", parsed?.fp)
+        assertEquals("token-xyz", parsed?.tok)
+        assertEquals(1, parsed?.v)
+    }
+
+    @Test
+    fun hotspotMode_preflightAlwaysSatisfied() {
+        val status = com.example.core.ui.components.LinkRequirementsStatus(
+            isSupportedApi = true,
+            hasPermissions = true,
+            missingPermissions = emptyList(),
+            isWifiOn = true,
+            isLocationOn = true
+        )
+        org.junit.Assert.assertTrue(status.isAllSatisfied)
+    }
 }

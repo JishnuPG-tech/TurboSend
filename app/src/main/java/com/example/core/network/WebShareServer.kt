@@ -123,18 +123,22 @@ class WebShareServer(private val context: Context) {
             val parts = requestLine.split(' ')
             if (parts.size < 2) return
             val method = parts[0]
-            val path = parts[1].substringBefore('?')
+            val rawPath = parts[1]
+            val path = rawPath.substringBefore('?')
 
             var userAgent = "Browser"
+            var contentLength = -1L
             while (true) {
                 val line = reader.readLine() ?: break
                 if (line.isEmpty()) break
                 if (line.startsWith("User-Agent:", ignoreCase = true)) {
                     userAgent = line.substringAfter(':').trim().take(60)
+                } else if (line.startsWith("Content-Length:", ignoreCase = true)) {
+                    contentLength = line.substringAfter(':').trim().toLongOrNull() ?: -1L
                 }
             }
 
-            if (method != "GET" && method != "HEAD") {
+            if (method != "GET" && method != "HEAD" && method != "POST") {
                 writeTextResponse(out, "405 Method Not Allowed", "text/plain", "Method Not Allowed")
                 return
             }
@@ -152,6 +156,11 @@ class WebShareServer(private val context: Context) {
 
             if (!client.approved) {
                 writeTextResponse(out, "200 OK", "text/html; charset=utf-8", buildWaitingHtml())
+                return
+            }
+
+            if (method == "POST" && path.startsWith("/upload")) {
+                handleBrowserUpload(rawPath, contentLength, sock.getInputStream(), out)
                 return
             }
 
@@ -232,6 +241,46 @@ class WebShareServer(private val context: Context) {
         out.flush()
     }
 
+    private fun handleBrowserUpload(
+        rawPath: String,
+        contentLength: Long,
+        input: java.io.InputStream,
+        out: BufferedOutputStream
+    ) {
+        if (contentLength <= 0L) {
+            writeTextResponse(out, "400 Bad Request", "application/json", """{"ok":false,"error":"Missing Content-Length"}""")
+            return
+        }
+        val rawName = rawPath.substringAfter("name=", "upload_${System.currentTimeMillis()}.bin")
+            .substringBefore("&")
+        val decodedName = runCatching { java.net.URLDecoder.decode(rawName, "UTF-8") }.getOrDefault(rawName)
+        val safeName = Formatters.sanitizeFileName(decodedName).ifBlank { "upload_${System.currentTimeMillis()}.bin" }
+
+        val dir = java.io.File(
+            android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_DOWNLOADS),
+            "TurboSend"
+        ).apply { mkdirs() }
+        var dest = java.io.File(dir, safeName)
+        if (dest.exists()) {
+            val base = dest.nameWithoutExtension
+            val ext = dest.extension.let { if (it.isNotEmpty()) ".$it" else "" }
+            dest = java.io.File(dir, "${base}_${System.currentTimeMillis()}$ext")
+        }
+
+        val buf = ByteArray(256 * 1024)
+        var remaining = contentLength
+        java.io.FileOutputStream(dest).use { fos ->
+            while (remaining > 0L) {
+                val toRead = minOf(buf.size.toLong(), remaining).toInt()
+                val read = input.read(buf, 0, toRead)
+                if (read <= 0) break
+                fos.write(buf, 0, read)
+                remaining -= read
+            }
+        }
+        writeTextResponse(out, "200 OK", "application/json", """{"ok":true,"name":"${dest.name}"}""")
+    }
+
     private fun publishClientState() {
         val all = clients.values.toList()
         _state.value = _state.value.copy(
@@ -289,6 +338,32 @@ class WebShareServer(private val context: Context) {
             <p class="m">Send files. Nothing else.</p>
             <div class="lst">$rows</div>
             <p class="note">This link uses local HTTP on your Wi-Fi network and is visible to devices on the same network.</p>
+            <div style="margin-top:20px;padding:18px;border:1.5px dashed #555;border-radius:14px;text-align:center;" id="dropzone">
+                <div style="font-weight:600;margin-bottom:6px;">Send files to phone (Web Drop)</div>
+                <div style="font-size:13px;opacity:0.75;margin-bottom:10px;">Drag &amp; drop files here or pick from computer</div>
+                <input type="file" id="fileInput" multiple style="display:none"/>
+                <button onclick="document.getElementById('fileInput').click()" style="background:#d97757;color:#fff;border:none;padding:8px 16px;border-radius:10px;cursor:pointer;font-weight:600;">Choose files</button>
+                <div id="uploadStatus" style="margin-top:10px;font-size:13px;"></div>
+            </div>
+            <script>
+            (function(){
+                const dz = document.getElementById('dropzone');
+                const fi = document.getElementById('fileInput');
+                const st = document.getElementById('uploadStatus');
+                async function uploadFiles(files){
+                    for (const f of files) {
+                        st.textContent = 'Uploading ' + f.name + '...';
+                        const res = await fetch('/upload?name=' + encodeURIComponent(f.name), { method: 'POST', body: f });
+                        if (res.ok) st.textContent = 'Sent ' + f.name + ' to Downloads/TurboSend';
+                        else st.textContent = 'Failed: ' + f.name;
+                    }
+                }
+                fi.addEventListener('change', e => uploadFiles(e.target.files));
+                dz.addEventListener('dragover', e => { e.preventDefault(); dz.style.borderColor = '#d97757'; });
+                dz.addEventListener('dragleave', () => { dz.style.borderColor = '#555'; });
+                dz.addEventListener('drop', e => { e.preventDefault(); dz.style.borderColor = '#555'; uploadFiles(e.dataTransfer.files); });
+            })();
+            </script>
             </div></body></html>
         """.trimIndent()
     }

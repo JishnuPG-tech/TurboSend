@@ -3,7 +3,10 @@ package com.example.feature.transfer
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -20,6 +23,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -27,6 +31,11 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.pluralStringResource
@@ -46,6 +55,7 @@ import com.example.core.ui.components.TsBadge
 import com.example.core.ui.components.TsBadgeVariant
 import com.example.core.ui.components.TsButton
 import com.example.core.ui.components.TsButtonKind
+import com.example.core.ui.components.TsCard
 import com.example.core.ui.components.TsFileRow
 import com.example.core.ui.components.TsHeader
 import com.example.core.ui.components.TsList
@@ -69,6 +79,15 @@ fun TransferScreen(
     val haptic = LocalHapticFeedback.current
     val listState = rememberLazyListState()
     var userScrolled by remember { mutableStateOf(false) }
+    val speedSamples = remember { mutableStateListOf<Float>() }
+
+    LaunchedEffect(state.sentBytes, state.bytesPerSec) {
+        if (state.bytesPerSec > 0L) {
+            val mbps = (state.bytesPerSec / (1024f * 1024f)).coerceAtLeast(0f)
+            speedSamples.add(mbps)
+            if (speedSamples.size > 36) speedSamples.removeAt(0)
+        }
+    }
 
     // Decision D12: system back cancels and leaves immediately
     BackHandler { onCancel() }
@@ -158,6 +177,10 @@ fun TransferScreen(
                         }
                     }
                 )
+                if (speedSamples.size >= 2) {
+                    Spacer(Modifier.height(10.dp))
+                    SpeedSparkline(samples = speedSamples)
+                }
             }
 
             item(key = "files_header") {
@@ -364,6 +387,76 @@ fun DoneScreen(
                 onClick = onDone,
                 modifier = Modifier.weight(1f),
                 testTag = "done_finish_button"
+            )
+        }
+    }
+}
+
+@Composable
+private fun SpeedSparkline(samples: List<Float>) {
+    val c = LocalTsColors.current
+    val t = LocalTsType.current
+    val peak = (samples.maxOrNull() ?: 1f).coerceAtLeast(0.5f)
+
+    TsCard(modifier = Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = "THROUGHPUT",
+                style = t.caption,
+                color = c.on2
+            )
+            Text(
+                text = String.format(java.util.Locale.US, "Peak %.1f MB/s", peak),
+                style = t.caption,
+                color = c.on
+            )
+        }
+        Spacer(Modifier.height(8.dp))
+        Canvas(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(48.dp)
+        ) {
+            if (samples.size < 2) return@Canvas
+            val w = size.width
+            val h = size.height
+            val stepX = w / (samples.size - 1).coerceAtLeast(1)
+            val linePath = Path()
+            val fillPath = Path()
+
+            samples.forEachIndexed { idx, value ->
+                val x = idx * stepX
+                val y = h - (value / peak).coerceIn(0f, 1f) * (h * 0.85f) - h * 0.05f
+                if (idx == 0) {
+                    linePath.moveTo(x, y)
+                    fillPath.moveTo(x, h)
+                    fillPath.lineTo(x, y)
+                } else {
+                    linePath.lineTo(x, y)
+                    fillPath.lineTo(x, y)
+                }
+            }
+            fillPath.lineTo((samples.size - 1) * stepX, h)
+            fillPath.close()
+
+            drawPath(
+                path = fillPath,
+                brush = Brush.verticalGradient(
+                    colors = listOf(c.on.copy(alpha = 0.24f), c.on.copy(alpha = 0.0f))
+                )
+            )
+            drawPath(
+                path = linePath,
+                color = c.on,
+                style = Stroke(
+                    width = 2.5.dp.toPx(),
+                    cap = StrokeCap.Round,
+                    join = StrokeJoin.Round
+                )
             )
         }
     }

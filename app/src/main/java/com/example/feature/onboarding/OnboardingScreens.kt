@@ -8,9 +8,7 @@ import android.os.Build
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -32,8 +30,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
@@ -58,7 +54,6 @@ import com.example.core.ui.components.TsSwitch
 import com.example.core.ui.components.TsTextField
 import com.example.core.ui.theme.LocalTsColors
 import com.example.core.ui.theme.LocalTsType
-import com.example.core.ui.theme.MochyTokens
 
 @Composable
 fun WelcomeScreen(
@@ -68,36 +63,18 @@ fun WelcomeScreen(
     val t = LocalTsType.current
 
     TsScreenFrame {
-        Box(modifier = Modifier.fillMaxWidth()) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(340.dp)
-                    .background(
-                        Brush.verticalGradient(
-                            colors = listOf(
-                                MochyTokens.AccentCoral.copy(alpha = 0.22f),
-                                MochyTokens.AccentCoral.copy(alpha = 0.06f),
-                                Color.Transparent
-                            )
-                        )
-                    )
-            )
-            Column {
-                TsDots(activeIndex = 0, total = 3)
-            }
-        }
         Column(
             modifier = Modifier
-                .weight(1f)
-                .fillMaxWidth()
+                .fillMaxSize()
                 .verticalScroll(rememberScrollState())
-                .padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 14.dp),
+                .padding(horizontal = 20.dp)
+                .padding(top = 12.dp, bottom = 16.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Spacer(Modifier.height(16.dp))
+            TsDots(activeIndex = 0, total = 3)
+            Spacer(Modifier.height(20.dp))
             TsLogo(
-                size = 80.dp,
+                size = 84.dp,
                 modifier = Modifier.padding(bottom = 16.dp)
             )
             Text(
@@ -135,19 +112,12 @@ fun WelcomeScreen(
                     showDivider = false
                 )
             }
-        }
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .navigationBarsPadding()
-                .padding(start = 20.dp, end = 20.dp, top = 10.dp, bottom = 16.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
+            Spacer(Modifier.height(28.dp))
             TsButton(
                 text = stringResource(R.string.action_get_started),
                 kind = TsButtonKind.Primary,
                 onClick = onGetStarted,
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.fillMaxWidth(),
                 testTag = "welcome_get_started_button"
             )
         }
@@ -166,34 +136,16 @@ fun NameScreen(
     val t = LocalTsType.current
 
     TsScreenFrame(modifier = Modifier.imePadding()) {
-        Box(modifier = Modifier.fillMaxWidth()) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(280.dp)
-                    .background(
-                        Brush.verticalGradient(
-                            colors = listOf(
-                                MochyTokens.AccentCoral.copy(alpha = 0.18f),
-                                MochyTokens.AccentCoral.copy(alpha = 0.04f),
-                                Color.Transparent
-                            )
-                        )
-                    )
-            )
-            Column {
-                TsDots(activeIndex = 1, total = 3)
-            }
-        }
         Column(
             modifier = Modifier
-                .weight(1f)
-                .fillMaxWidth()
+                .fillMaxSize()
                 .verticalScroll(rememberScrollState())
-                .padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 14.dp),
+                .padding(horizontal = 20.dp)
+                .padding(top = 12.dp, bottom = 16.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Spacer(Modifier.height(16.dp))
+            TsDots(activeIndex = 1, total = 3)
+            Spacer(Modifier.height(24.dp))
             TsBadge(
                 iconRes = R.drawable.ic_ts_user,
                 iconSize = 38.dp,
@@ -232,28 +184,26 @@ fun NameScreen(
                 color = c.on2,
                 textAlign = TextAlign.Center
             )
-        }
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .navigationBarsPadding()
-                .padding(start = 20.dp, end = 20.dp, top = 10.dp, bottom = 16.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            TsButton(
-                text = stringResource(R.string.action_back),
-                kind = TsButtonKind.Outline,
-                onClick = onBack,
-                modifier = Modifier.weight(1f),
-                testTag = "name_back_button"
-            )
-            TsButton(
-                text = stringResource(R.string.action_continue),
-                kind = TsButtonKind.Primary,
-                onClick = onContinue,
-                modifier = Modifier.weight(1f),
-                testTag = "name_continue_button"
-            )
+            Spacer(Modifier.height(32.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                TsButton(
+                    text = stringResource(R.string.action_back),
+                    kind = TsButtonKind.Outline,
+                    onClick = onBack,
+                    modifier = Modifier.weight(1f),
+                    testTag = "name_back_button"
+                )
+                TsButton(
+                    text = stringResource(R.string.action_continue),
+                    kind = TsButtonKind.Primary,
+                    onClick = onContinue,
+                    modifier = Modifier.weight(1f),
+                    testTag = "name_continue_button"
+                )
+            }
         }
     }
 }
@@ -324,37 +274,20 @@ fun PermissionsScreen(
     }
 
     TsScreenFrame {
-        Box(modifier = Modifier.fillMaxWidth()) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(260.dp)
-                    .background(
-                        Brush.verticalGradient(
-                            colors = listOf(
-                                MochyTokens.AccentCoral.copy(alpha = 0.16f),
-                                MochyTokens.AccentCoral.copy(alpha = 0.04f),
-                                Color.Transparent
-                            )
-                        )
-                    )
-            )
-            Column {
-                TsDots(activeIndex = 2, total = 3)
-            }
-        }
         Column(
             modifier = Modifier
-                .weight(1f)
-                .fillMaxWidth()
+                .fillMaxSize()
                 .verticalScroll(rememberScrollState())
-                .padding(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 14.dp)
+                .padding(horizontal = 20.dp)
+                .padding(top = 12.dp, bottom = 16.dp)
         ) {
+            TsDots(activeIndex = 2, total = 3)
+            Spacer(Modifier.height(16.dp))
             Text(
                 text = stringResource(R.string.perm_title),
                 style = t.headline,
                 color = c.on,
-                modifier = Modifier.padding(top = 10.dp, bottom = 6.dp)
+                modifier = Modifier.padding(bottom = 6.dp)
             )
             Text(
                 text = stringResource(R.string.perm_subtitle),
@@ -426,28 +359,26 @@ fun PermissionsScreen(
                     }
                 )
             }
-        }
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .navigationBarsPadding()
-                .padding(start = 20.dp, end = 20.dp, top = 10.dp, bottom = 16.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            TsButton(
-                text = stringResource(R.string.action_back),
-                kind = TsButtonKind.Outline,
-                onClick = onBack,
-                modifier = Modifier.weight(1f),
-                testTag = "perm_back_button"
-            )
-            TsButton(
-                text = stringResource(R.string.action_get_started),
-                kind = TsButtonKind.Primary,
-                onClick = onFinish,
-                modifier = Modifier.weight(1f),
-                testTag = "perm_finish_button"
-            )
+            Spacer(Modifier.height(28.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                TsButton(
+                    text = stringResource(R.string.action_back),
+                    kind = TsButtonKind.Outline,
+                    onClick = onBack,
+                    modifier = Modifier.weight(1f),
+                    testTag = "perm_back_button"
+                )
+                TsButton(
+                    text = stringResource(R.string.action_get_started),
+                    kind = TsButtonKind.Primary,
+                    onClick = onFinish,
+                    modifier = Modifier.weight(1f),
+                    testTag = "perm_finish_button"
+                )
+            }
         }
     }
 }

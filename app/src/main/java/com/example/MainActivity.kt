@@ -331,7 +331,7 @@ private fun TurboSendNavGraph(
             }
             ScanScreen(
                 selectedCount = pickState.selectedUris.size,
-                peers = peers,
+                peers = peers.filter { it.isReceiving },
                 isWifiAvailable = isWifiAvailable,
                 timedOutEmpty = discoveryTimedOut,
                 offerStatuses = peerOfferStatus,

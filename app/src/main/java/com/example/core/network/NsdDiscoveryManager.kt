@@ -64,7 +64,8 @@ class NsdDiscoveryManager(private val context: Context) {
         fingerprint: String,
         fastLink: Boolean,
         isSending: Boolean = false,
-        sendingFileCount: Int = 0
+        sendingFileCount: Int = 0,
+        isReceiving: Boolean = false
     ) {
         localDeviceId = selfId
         activeConsumers++
@@ -73,7 +74,7 @@ class NsdDiscoveryManager(private val context: Context) {
 
         _timedOutEmpty.value = false
         acquireMulticastLock()
-        registerService(selfId, selfName, port, fingerprint, fastLink, isSending, sendingFileCount)
+        registerService(selfId, selfName, port, fingerprint, fastLink, isSending, sendingFileCount, isReceiving)
         beginNsdBrowse()
         scheduleEmptyTimeout()
     }
@@ -108,12 +109,13 @@ class NsdDiscoveryManager(private val context: Context) {
         fingerprint: String,
         fastLink: Boolean,
         isSending: Boolean = false,
-        sendingFileCount: Int = 0
+        sendingFileCount: Int = 0,
+        isReceiving: Boolean = false
     ) {
         if (activeConsumers <= 0) return
         registrationListener?.let { runCatching { nsdManager?.unregisterService(it) } }
         registrationListener = null
-        registerService(selfId, selfName, port, fingerprint, fastLink, isSending, sendingFileCount)
+        registerService(selfId, selfName, port, fingerprint, fastLink, isSending, sendingFileCount, isReceiving)
     }
 
     fun refreshWifiState(): Boolean {
@@ -147,7 +149,8 @@ class NsdDiscoveryManager(private val context: Context) {
         fingerprint: String,
         fastLink: Boolean,
         isSending: Boolean = false,
-        sendingFileCount: Int = 0
+        sendingFileCount: Int = 0,
+        isReceiving: Boolean = false
     ) {
         val manager = nsdManager ?: return
         if (port <= 0) return
@@ -163,6 +166,7 @@ class NsdDiscoveryManager(private val context: Context) {
             setAttribute("fast", if (fastLink) "1" else "0")
             setAttribute("sending", if (isSending) "1" else "0")
             setAttribute("files", sendingFileCount.coerceAtLeast(0).toString())
+            setAttribute("receiving", if (isReceiving) "1" else "0")
         }
         val listener = object : NsdManager.RegistrationListener {
             override fun onServiceRegistered(serviceInfo: NsdServiceInfo?) = Unit
@@ -264,6 +268,7 @@ class NsdDiscoveryManager(private val context: Context) {
         val fast = attrs["fast"]?.decodeToString() == "1"
         val isSending = attrs["sending"]?.decodeToString() == "1"
         val sendingFileCount = attrs["files"]?.decodeToString()?.toIntOrNull() ?: 0
+        val isReceiving = attrs["receiving"]?.decodeToString() == "1"
 
         val existing = peerMap[peerId]
         // PRD 7.6: changed fingerprint for a known id is treated as a new device
@@ -286,7 +291,8 @@ class NsdDiscoveryManager(private val context: Context) {
             fingerprint = fp,
             fastLink = fast,
             isSending = isSending,
-            sendingFileCount = sendingFileCount
+            sendingFileCount = sendingFileCount,
+            isReceiving = isReceiving
         )
         _timedOutEmpty.value = false
         publishPeers()

@@ -52,7 +52,8 @@ data class Peer(
     val fingerprint: String,
     val fastLink: Boolean,
     val isSending: Boolean = false,
-    val sendingFileCount: Int = 0
+    val sendingFileCount: Int = 0,
+    val isReceiving: Boolean = false
 ) {
     val primaryAddress: String? get() = addresses.firstOrNull()
     val firstWord: String get() = name.trim().substringBefore(' ').ifEmpty { name }

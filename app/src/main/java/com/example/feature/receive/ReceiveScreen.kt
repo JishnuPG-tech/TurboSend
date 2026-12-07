@@ -182,13 +182,11 @@ fun ReceiveScreen(
                     }
                     Spacer(Modifier.height(6.dp))
                 } else {
-                    TsCard(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(bottom = 16.dp)
-                    ) {
+                    TsList {
                         Row(
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 14.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
@@ -211,18 +209,10 @@ fun ReceiveScreen(
                                 )
                             }
                         }
+                        TsSkeletonRow(showDivider = true)
+                        TsSkeletonRow(showDivider = true)
+                        TsSkeletonRow(showDivider = false)
                     }
-                }
-
-                TsSectionHeader(
-                    title = stringResource(R.string.section_files),
-                    hint = stringResource(R.string.receive_waiting_hint)
-                )
-
-                TsList {
-                    TsSkeletonRow(showDivider = true)
-                    TsSkeletonRow(showDivider = true)
-                    TsSkeletonRow(showDivider = false)
                 }
 
                 Text(

@@ -184,7 +184,8 @@ class TransferCoordinator(
                 fingerprint = fp,
                 fastLink = settings.fastLink,
                 isSending = isSendingFlag,
-                sendingFileCount = sendingFileCount
+                sendingFileCount = sendingFileCount,
+                isReceiving = receiveScreenActive
             )
         }
     }
@@ -247,7 +248,8 @@ class TransferCoordinator(
                 fingerprint = tlsManager.getFingerprint(),
                 fastLink = settings.fastLink,
                 isSending = isSendingFlag,
-                sendingFileCount = sendingFileCount
+                sendingFileCount = sendingFileCount,
+                isReceiving = receiveScreenActive
             )
         }
     }
@@ -263,7 +265,10 @@ class TransferCoordinator(
     }
 
     fun setReceiveScreenVisible(visible: Boolean) {
-        receiveScreenActive = visible
+        if (receiveScreenActive != visible) {
+            receiveScreenActive = visible
+            refreshAdvertisement()
+        }
         if (visible) {
             scope.launch { server.start(TransferProtocolServer.DEFAULT_PORT) }
         }

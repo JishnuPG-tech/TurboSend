@@ -68,12 +68,12 @@ import com.example.core.ui.components.TsRow
 import com.example.core.ui.components.TsScreenFrame
 import com.example.core.ui.components.TsSectionHeader
 import com.example.core.ui.components.TsSkeletonRow
+import com.example.core.ui.components.glassBorderBrush
+import com.example.core.ui.components.glassSurfaceBrush
 import com.example.core.ui.theme.LocalTsColors
 import com.example.core.ui.theme.LocalTsType
 import com.example.core.ui.theme.MochyTokens
 import com.example.core.ui.theme.TsFailedRed
-import com.example.core.ui.theme.glassBorderBrush
-import com.example.core.ui.theme.glassSurfaceBrush
 
 @Composable
 fun ReceiveScreen(
@@ -208,7 +208,7 @@ fun ReceiveScreen(
                                             modifier = Modifier
                                                 .size(280.dp)
                                                 .clip(RoundedCornerShape(24.dp))
-                                                .border(1.dp, glassBorderBrush, RoundedCornerShape(24.dp))
+                                                .border(1.dp, glassBorderBrush(), RoundedCornerShape(24.dp))
                                         )
                                     }
                                 } else {

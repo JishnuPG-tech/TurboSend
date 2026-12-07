@@ -1,13 +1,8 @@
 package com.example.feature.webshare
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -21,7 +16,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -53,10 +47,10 @@ import com.example.core.ui.components.TsPill
 import com.example.core.ui.components.TsPillKind
 import com.example.core.ui.components.TsQr
 import com.example.core.ui.components.TsScreenFrame
+import com.example.core.ui.components.glassBorderBrush
 import com.example.core.ui.theme.LocalTsColors
 import com.example.core.ui.theme.LocalTsType
 import com.example.core.ui.theme.MochyTokens
-import com.example.core.ui.theme.glassBorderBrush
 import kotlinx.coroutines.delay
 
 @Composable
@@ -224,7 +218,7 @@ fun WebShareScreen(
                 Surface(
                     shape = CircleShape,
                     color = Color(0xFF1E1E1E),
-                    border = androidx.compose.foundation.BorderStroke(1.dp, glassBorderBrush),
+                    border = BorderStroke(1.dp, glassBorderBrush()),
                     shadowElevation = 8.dp
                 ) {
                     Text(

@@ -71,8 +71,6 @@ import com.example.core.ui.theme.TsFailedRed
 import com.example.core.ui.theme.TsQrBackground
 import com.example.core.ui.theme.TsQrModule
 import com.example.core.ui.theme.TsSuccessBadgeContent
-import com.example.core.ui.theme.glassBorderBrush
-import com.example.core.ui.theme.glassSurfaceBrush
 import com.example.core.ui.theme.mochyPressScale
 import com.example.core.ui.theme.tsStyle
 import com.google.zxing.BarcodeFormat
@@ -80,6 +78,46 @@ import com.google.zxing.EncodeHintType
 import com.google.zxing.qrcode.QRCodeWriter
 import com.google.zxing.qrcode.decoder.ErrorCorrectionLevel
 import kotlinx.coroutines.delay
+
+@Composable
+fun glassBorderBrush(): Brush {
+    val isDark = LocalTsColors.current.isDark
+    return if (isDark) {
+        Brush.verticalGradient(
+            colors = listOf(
+                Color.White.copy(alpha = 0.20f),
+                Color.White.copy(alpha = 0.04f)
+            )
+        )
+    } else {
+        Brush.verticalGradient(
+            colors = listOf(
+                Color(0xFFE2DFD3),
+                Color(0xFFECE9DE)
+            )
+        )
+    }
+}
+
+@Composable
+fun glassSurfaceBrush(): Brush {
+    val isDark = LocalTsColors.current.isDark
+    return if (isDark) {
+        Brush.verticalGradient(
+            colors = listOf(
+                Color(0xFF1C1C1C).copy(alpha = 0.85f),
+                Color(0xFF121212).copy(alpha = 0.90f)
+            )
+        )
+    } else {
+        Brush.verticalGradient(
+            colors = listOf(
+                Color(0xFFFFFFFF),
+                Color(0xFFF7F5EE)
+            )
+        )
+    }
+}
 
 /**
  * Root phone-centered frame per PRD Section 5 (centers a max-430dp column on wide screens > 600dp).
@@ -124,8 +162,8 @@ fun TsIconTile(
         modifier = modifier
             .size(size)
             .clip(shape)
-            .background(MochyTokens.AccentCoral.copy(alpha = 0.14f))
-            .border(1.dp, MochyTokens.AccentCoral.copy(alpha = 0.25f), shape),
+            .background(c.pri.copy(alpha = 0.14f))
+            .border(1.dp, c.pri.copy(alpha = 0.25f), shape),
         contentAlignment = Alignment.Center
     ) {
         TsIcon(
@@ -154,8 +192,8 @@ fun TsCard(
             .then(if (testTag != null) Modifier.testTag(testTag) else Modifier)
             .mochyPressScale(pressed && onClick != null)
             .clip(shape)
-            .background(glassSurfaceBrush)
-            .border(1.dp, glassBorderBrush, shape)
+            .background(glassSurfaceBrush())
+            .border(1.dp, glassBorderBrush(), shape)
             .then(
                 if (onClick != null) {
                     Modifier.clickable(
@@ -184,8 +222,8 @@ fun TsList(
             .fillMaxWidth()
             .padding(bottom = 14.dp)
             .clip(shape)
-            .background(glassSurfaceBrush)
-            .border(1.dp, glassBorderBrush, shape),
+            .background(glassSurfaceBrush())
+            .border(1.dp, glassBorderBrush(), shape),
         content = content
     )
 }
@@ -291,7 +329,7 @@ fun TsRow(
                     .fillMaxWidth()
                     .height(1.dp)
                     .padding(horizontal = 16.dp)
-                    .background(Color.White.copy(alpha = 0.06f))
+                    .background(c.line)
             )
         }
     }
@@ -321,7 +359,7 @@ fun TsHomeTile(
             )
         )
     } else {
-        glassSurfaceBrush
+        glassSurfaceBrush()
     }
 
     val borderBrush = if (primary) {
@@ -332,13 +370,13 @@ fun TsHomeTile(
             )
         )
     } else {
-        glassBorderBrush
+        glassBorderBrush()
     }
 
-    val iconBg = if (primary) Color.Black.copy(alpha = 0.16f) else Color.White.copy(alpha = 0.08f)
-    val iconTint = if (primary) MochyTokens.OnAccentCoral else MochyTokens.TextPrimary
-    val titleColor = if (primary) MochyTokens.OnAccentCoral else MochyTokens.TextPrimary
-    val subtitleColor = if (primary) MochyTokens.OnAccentCoral.copy(alpha = 0.82f) else MochyTokens.TextSecondary
+    val iconBg = if (primary) Color.Black.copy(alpha = 0.16f) else c.on.copy(alpha = 0.08f)
+    val iconTint = if (primary) MochyTokens.OnAccentCoral else c.on
+    val titleColor = if (primary) MochyTokens.OnAccentCoral else c.on
+    val subtitleColor = if (primary) MochyTokens.OnAccentCoral.copy(alpha = 0.82f) else c.on2
 
     Box(
         modifier = modifier
@@ -408,12 +446,12 @@ fun TsPickCell(
     val pressed by src.collectIsPressedAsState()
 
     val bg by animateColorAsState(
-        targetValue = if (selected) c.glow else Color(0xFF1C1C1C).copy(alpha = 0.85f),
+        targetValue = if (selected) c.glow else c.s1,
         animationSpec = tween(if (reduced) 0 else 200, easing = TsEasing.CssEase),
         label = "cell_bg"
     )
     val border by animateColorAsState(
-        targetValue = if (selected) c.pri else Color.White.copy(alpha = 0.08f),
+        targetValue = if (selected) c.pri else c.line,
         animationSpec = tween(if (reduced) 0 else 200, easing = TsEasing.CssEase),
         label = "cell_border"
     )
@@ -512,8 +550,8 @@ fun TsBasket(
             .fillMaxWidth()
             .padding(start = 18.dp, end = 18.dp, bottom = 12.dp)
             .clip(shape)
-            .background(Color(0xFF161616).copy(alpha = 0.94f))
-            .border(1.dp, glassBorderBrush, shape)
+            .background(c.s1)
+            .border(1.dp, glassBorderBrush(), shape)
             .padding(horizontal = 18.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -632,9 +670,9 @@ fun TsSkeletonBox(
                     } else {
                         val brush = Brush.linearGradient(
                             colors = listOf(
-                                Color.White.copy(alpha = 0.05f),
-                                Color.White.copy(alpha = 0.14f),
-                                Color.White.copy(alpha = 0.05f)
+                                c.on.copy(alpha = 0.05f),
+                                c.on.copy(alpha = 0.14f),
+                                c.on.copy(alpha = 0.05f)
                             ),
                             start = Offset(shift, 0f),
                             end = Offset(shift + 320f, 180f)
@@ -686,7 +724,7 @@ fun TsSkeletonRow(
                     .fillMaxWidth()
                     .height(1.dp)
                     .padding(horizontal = 16.dp)
-                    .background(Color.White.copy(alpha = 0.06f))
+                    .background(c.line)
             )
         }
     }
@@ -743,7 +781,7 @@ fun TsProgressBar(
             .fillMaxWidth()
             .height(height)
             .clip(barShape)
-            .background(Color.White.copy(alpha = 0.08f))
+            .background(c.on.copy(alpha = 0.08f))
     ) {
         if (animatedProgress > 0f) {
             Box(
@@ -778,8 +816,8 @@ fun TsSummaryCard(
             .fillMaxWidth()
             .padding(bottom = 14.dp)
             .clip(shape)
-            .background(glassSurfaceBrush)
-            .border(1.dp, glassBorderBrush, shape)
+            .background(glassSurfaceBrush())
+            .border(1.dp, glassBorderBrush(), shape)
             .padding(18.dp)
     ) {
         Row(
@@ -932,7 +970,7 @@ fun TsFileRow(
                     .fillMaxWidth()
                     .height(1.dp)
                     .padding(horizontal = 16.dp)
-                    .background(Color.White.copy(alpha = 0.06f))
+                    .background(c.line)
             )
         }
     }

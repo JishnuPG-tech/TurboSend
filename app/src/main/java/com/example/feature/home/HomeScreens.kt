@@ -63,11 +63,11 @@ import com.example.core.ui.components.TsPill
 import com.example.core.ui.components.TsPillKind
 import com.example.core.ui.components.TsScreenFrame
 import com.example.core.ui.components.TsSectionHeader
+import com.example.core.ui.components.glassBorderBrush
+import com.example.core.ui.components.glassSurfaceBrush
 import com.example.core.ui.theme.LocalTsColors
 import com.example.core.ui.theme.LocalTsType
 import com.example.core.ui.theme.MochyTokens
-import com.example.core.ui.theme.glassBorderBrush
-import com.example.core.ui.theme.glassSurfaceBrush
 
 @Composable
 fun peerSubtitle(peer: Peer): String = when {
@@ -209,8 +209,8 @@ fun HomeScreen(
                             .fillMaxWidth()
                             .testTag("home_web_share_row")
                             .clip(webShape)
-                            .background(glassSurfaceBrush)
-                            .border(1.dp, glassBorderBrush, webShape)
+                            .background(glassSurfaceBrush())
+                            .border(1.dp, glassBorderBrush(), webShape)
                             .clickable(
                                 interactionSource = remember { MutableInteractionSource() },
                                 indication = null,

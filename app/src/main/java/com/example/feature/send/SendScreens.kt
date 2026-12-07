@@ -77,13 +77,12 @@ import com.example.core.ui.components.TsRow
 import com.example.core.ui.components.TsScreenFrame
 import com.example.core.ui.components.TsSectionHeader
 import com.example.core.ui.components.TsSkeletonRow
+import com.example.core.ui.components.glassBorderBrush
+import com.example.core.ui.components.glassSurfaceBrush
 import com.example.core.ui.theme.LocalTsColors
 import com.example.core.ui.theme.LocalTsType
 import com.example.core.ui.theme.MochyTokens
 import com.example.core.ui.theme.TsFailedRed
-import com.example.core.ui.theme.glassBorderBrush
-import com.example.core.ui.theme.glassSurfaceBrush
-import com.example.core.ui.theme.mochyPressScale
 import com.example.feature.home.peerSubtitle
 
 @Composable
@@ -166,8 +165,8 @@ fun PickScreen(
                                 .weight(1f)
                                 .height(92.dp)
                                 .clip(tileShape)
-                                .background(glassSurfaceBrush)
-                                .border(1.dp, glassBorderBrush, tileShape)
+                                .background(glassSurfaceBrush())
+                                .border(1.dp, glassBorderBrush(), tileShape)
                                 .clickable {
                                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                     action()
@@ -221,8 +220,8 @@ fun PickScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(20.dp))
-                            .background(glassSurfaceBrush)
-                            .border(1.dp, glassBorderBrush, RoundedCornerShape(20.dp))
+                            .background(glassSurfaceBrush())
+                            .border(1.dp, glassBorderBrush(), RoundedCornerShape(20.dp))
                             .clickable { onToggleItem(item.uri) }
                             .padding(horizontal = 14.dp, vertical = 12.dp),
                         verticalAlignment = Alignment.CenterVertically,
@@ -335,8 +334,8 @@ fun PickScreen(
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .clip(RoundedCornerShape(18.dp))
-                                        .background(if (selected) c.glow else Color(0xFF1C1C1C).copy(alpha = 0.85f))
-                                        .border(1.dp, if (selected) c.pri else Color.White.copy(alpha = 0.08f), RoundedCornerShape(18.dp))
+                                        .background(if (selected) c.glow else c.s1)
+                                        .border(1.dp, if (selected) c.pri else c.line, RoundedCornerShape(18.dp))
                                         .clickable { onToggleItem(item.uri) }
                                         .padding(12.dp),
                                     verticalAlignment = Alignment.CenterVertically,
@@ -554,22 +553,22 @@ fun ScanScreen(
                                             Canvas(modifier = Modifier.size(150.dp)) {
                                                 val maxRadius = size.minDimension / 2f
                                                 drawCircle(
-                                                    color = Color.White.copy(alpha = 0.08f),
+                                                    color = c.on.copy(alpha = 0.08f),
                                                     radius = maxRadius * 0.35f,
                                                     style = Stroke(width = 1.5.dp.toPx())
                                                 )
                                                 drawCircle(
-                                                    color = Color.White.copy(alpha = 0.06f),
+                                                    color = c.on.copy(alpha = 0.06f),
                                                     radius = maxRadius * 0.68f,
                                                     style = Stroke(width = 1.5.dp.toPx())
                                                 )
                                                 drawCircle(
-                                                    color = MochyTokens.AccentCoral.copy(alpha = (1f - pulse) * 0.65f),
+                                                    color = c.pri.copy(alpha = (1f - pulse) * 0.65f),
                                                     radius = maxRadius * pulse,
                                                     style = Stroke(width = 2.5.dp.toPx())
                                                 )
                                                 drawCircle(
-                                                    color = MochyTokens.AccentCoral,
+                                                    color = c.pri,
                                                     radius = 8.dp.toPx()
                                                 )
                                             }

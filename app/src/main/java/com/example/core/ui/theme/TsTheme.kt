@@ -65,20 +65,6 @@ object MochyTokens {
     val IconBoxRadius = 12.dp
 }
 
-val glassBorderBrush = Brush.verticalGradient(
-    colors = listOf(
-        Color.White.copy(alpha = 0.20f),
-        Color.White.copy(alpha = 0.04f)
-    )
-)
-
-val glassSurfaceBrush = Brush.verticalGradient(
-    colors = listOf(
-        Color(0xFF1C1C1C).copy(alpha = 0.85f),
-        Color(0xFF121212).copy(alpha = 0.90f)
-    )
-)
-
 @Immutable
 data class TsColors(
     val bg: Color,
@@ -126,7 +112,19 @@ val TsOled = TsDark.copy(
     line = Color.White.copy(alpha = 0.06f)
 )
 
-val TsLight = TsDark // Forced dark glass canvas per Mochy design spec
+val TsLight = TsColors(
+    bg = Color(0xFFFAF9F5),
+    s1 = Color(0xFFFFFFFF),
+    s2 = Color(0xFFF2F0E8),
+    line = Color(0xFFE2E0D6),
+    on = Color(0xFF141413),
+    on2 = Color(0xFF6B6963),
+    pri = Color(0xFFD97757),
+    onPri = Color(0xFFFFFFFF),
+    sec = Color(0xFFD97757),
+    glow = Color(0x1AD97757),
+    isDark = false
+)
 
 object TsEasing {
     val Page = CubicBezierEasing(0.3f, 1.3f, 0.5f, 1f)
@@ -244,9 +242,12 @@ fun TurboSendTheme(
     themeMode: ThemeMode = ThemeMode.System,
     content: @Composable () -> Unit
 ) {
+    val systemDark = isSystemInDarkTheme()
     val targetColors = when (themeMode) {
+        ThemeMode.System -> if (systemDark) TsDark else TsLight
+        ThemeMode.Light -> TsLight
+        ThemeMode.Dark -> TsDark
         ThemeMode.Oled -> TsOled
-        else -> TsDark
     }
 
     val context = LocalContext.current
@@ -260,36 +261,76 @@ fun TurboSendTheme(
         }.getOrDefault(false)
     }
 
-    val resolvedColors = targetColors
+    val animatedBg = if (reducedMotion) {
+        targetColors.bg
+    } else {
+        animateColorAsState(
+            targetValue = targetColors.bg,
+            animationSpec = tween(durationMillis = 350, easing = TsEasing.CssEase),
+            label = "theme_bg"
+        ).value
+    }
+
+    val resolvedColors = targetColors.copy(bg = animatedBg)
     val primaryContainer = resolvedColors.glow.compositeOver(resolvedColors.bg)
 
-    val m3Scheme = darkColorScheme(
-        primary = resolvedColors.pri,
-        onPrimary = resolvedColors.onPri,
-        primaryContainer = primaryContainer,
-        onPrimaryContainer = resolvedColors.pri,
-        secondary = resolvedColors.sec,
-        onSecondary = TsSuccessBadgeContent,
-        secondaryContainer = resolvedColors.s2,
-        onSecondaryContainer = resolvedColors.sec,
-        tertiary = resolvedColors.pri,
-        onTertiary = resolvedColors.onPri,
-        background = resolvedColors.bg,
-        onBackground = resolvedColors.on,
-        surface = resolvedColors.s1,
-        onSurface = resolvedColors.on,
-        surfaceVariant = resolvedColors.s2,
-        onSurfaceVariant = resolvedColors.on2,
-        surfaceContainerLowest = resolvedColors.bg,
-        surfaceContainerLow = resolvedColors.s1,
-        surfaceContainer = resolvedColors.s1,
-        surfaceContainerHigh = resolvedColors.s2,
-        surfaceContainerHighest = resolvedColors.s2,
-        outline = resolvedColors.line,
-        outlineVariant = resolvedColors.line,
-        error = TsFailedRed,
-        onError = Color.White
-    )
+    val m3Scheme = if (resolvedColors.isDark) {
+        darkColorScheme(
+            primary = resolvedColors.pri,
+            onPrimary = resolvedColors.onPri,
+            primaryContainer = primaryContainer,
+            onPrimaryContainer = resolvedColors.pri,
+            secondary = resolvedColors.sec,
+            onSecondary = TsSuccessBadgeContent,
+            secondaryContainer = resolvedColors.s2,
+            onSecondaryContainer = resolvedColors.sec,
+            tertiary = resolvedColors.pri,
+            onTertiary = resolvedColors.onPri,
+            background = resolvedColors.bg,
+            onBackground = resolvedColors.on,
+            surface = resolvedColors.s1,
+            onSurface = resolvedColors.on,
+            surfaceVariant = resolvedColors.s2,
+            onSurfaceVariant = resolvedColors.on2,
+            surfaceContainerLowest = resolvedColors.bg,
+            surfaceContainerLow = resolvedColors.s1,
+            surfaceContainer = resolvedColors.s1,
+            surfaceContainerHigh = resolvedColors.s2,
+            surfaceContainerHighest = resolvedColors.s2,
+            outline = resolvedColors.line,
+            outlineVariant = resolvedColors.line,
+            error = TsFailedRed,
+            onError = Color.White
+        )
+    } else {
+        lightColorScheme(
+            primary = resolvedColors.pri,
+            onPrimary = resolvedColors.onPri,
+            primaryContainer = primaryContainer,
+            onPrimaryContainer = resolvedColors.pri,
+            secondary = resolvedColors.sec,
+            onSecondary = Color.White,
+            secondaryContainer = resolvedColors.s2,
+            onSecondaryContainer = resolvedColors.sec,
+            tertiary = resolvedColors.pri,
+            onTertiary = resolvedColors.onPri,
+            background = resolvedColors.bg,
+            onBackground = resolvedColors.on,
+            surface = resolvedColors.s1,
+            onSurface = resolvedColors.on,
+            surfaceVariant = resolvedColors.s2,
+            onSurfaceVariant = resolvedColors.on2,
+            surfaceContainerLowest = resolvedColors.bg,
+            surfaceContainerLow = resolvedColors.s1,
+            surfaceContainer = resolvedColors.s1,
+            surfaceContainerHigh = resolvedColors.s2,
+            surfaceContainerHighest = resolvedColors.s2,
+            outline = resolvedColors.line,
+            outlineVariant = resolvedColors.line,
+            error = TsFailedRed,
+            onError = Color.White
+        )
+    }
 
     val typography = remember { TsTypography() }
 

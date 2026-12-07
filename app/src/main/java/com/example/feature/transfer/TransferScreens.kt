@@ -66,11 +66,11 @@ import com.example.core.ui.components.TsRow
 import com.example.core.ui.components.TsScreenFrame
 import com.example.core.ui.components.TsSectionHeader
 import com.example.core.ui.components.TsSummaryCard
+import com.example.core.ui.components.glassBorderBrush
+import com.example.core.ui.components.glassSurfaceBrush
 import com.example.core.ui.theme.LocalTsColors
 import com.example.core.ui.theme.LocalTsType
 import com.example.core.ui.theme.MochyTokens
-import com.example.core.ui.theme.glassBorderBrush
-import com.example.core.ui.theme.glassSurfaceBrush
 import kotlin.math.max
 import kotlin.math.roundToLong
 
@@ -254,8 +254,8 @@ fun TransferScreen(
                             showDivider = !isLast,
                             modifier = Modifier
                                 .clip(itemShape)
-                                .background(glassSurfaceBrush)
-                                .border(1.dp, glassBorderBrush, itemShape)
+                                .background(glassSurfaceBrush())
+                                .border(1.dp, glassBorderBrush(), itemShape)
                         )
                     }
                 }

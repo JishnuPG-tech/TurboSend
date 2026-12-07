@@ -80,7 +80,6 @@ import com.example.core.ui.theme.MochyTokens
 import com.example.core.ui.theme.TsEasing
 import com.example.core.ui.theme.TsFailedRed
 import com.example.core.ui.theme.TsPlaceholder
-import com.example.core.ui.theme.glassBorderBrush
 import com.example.core.ui.theme.mochyPressScale
 
 @Composable
@@ -206,7 +205,7 @@ fun TsButton(
     val (bg, fg, border) = when (kind) {
         TsButtonKind.Primary -> Triple(c.pri, c.onPri, null)
         TsButtonKind.Tonal -> Triple(c.glow, c.pri, c.tonalBorder)
-        TsButtonKind.Outline -> Triple(Color(0xFF222222), c.on, glassBorderBrush)
+        TsButtonKind.Outline -> Triple(c.s1, c.on, glassBorderBrush())
     }
     val shape = RoundedCornerShape(18.dp)
     val vPad = if (compact) 10.dp else 14.dp
@@ -272,8 +271,8 @@ fun TsIconButton(
             .then(if (testTag != null) Modifier.testTag(testTag) else Modifier)
             .mochyPressScale(pressed)
             .clip(shape)
-            .background(Color.White.copy(alpha = 0.07f))
-            .border(1.dp, glassBorderBrush, shape)
+            .background(c.on.copy(alpha = 0.07f))
+            .border(1.dp, glassBorderBrush(), shape)
             .clickable(
                 interactionSource = src,
                 indication = null,
@@ -484,12 +483,12 @@ fun TsChips(
         items.forEachIndexed { index, label ->
             val isSelected = index == selectedIndex
             val bg by animateColorAsState(
-                targetValue = if (isSelected) c.glow else Color(0xFF1C1C1C),
+                targetValue = if (isSelected) c.glow else c.s1,
                 animationSpec = tween(if (reduced) 0 else 200, easing = TsEasing.CssEase),
                 label = "chip_bg"
             )
             val border by animateColorAsState(
-                targetValue = if (isSelected) c.pri else Color.White.copy(alpha = 0.08f),
+                targetValue = if (isSelected) c.pri else c.line,
                 animationSpec = tween(if (reduced) 0 else 200, easing = TsEasing.CssEase),
                 label = "chip_border"
             )
@@ -615,7 +614,7 @@ fun TsTextField(
     val interactionSource = remember { MutableInteractionSource() }
     val focused by interactionSource.collectIsFocusedAsState()
     val borderColor by animateColorAsState(
-        targetValue = if (focused) c.pri else Color.White.copy(alpha = 0.08f),
+        targetValue = if (focused) c.pri else c.line,
         animationSpec = tween(if (reduced) 0 else 200, easing = TsEasing.CssEase),
         label = "inp_border"
     )
@@ -661,7 +660,7 @@ fun TsTextField(
             .then(if (testTag != null) Modifier.testTag(testTag) else Modifier)
             .semantics { this.contentDescription = contentDescription }
             .clip(shape)
-            .background(Color(0xFF141414))
+            .background(c.s1)
             .border(1.5.dp, borderColor, shape)
             .padding(
                 horizontal = if (small) 16.dp else 20.dp,
@@ -710,7 +709,7 @@ fun TsDots(
                 label = "dot_w"
             )
             val color by animateColorAsState(
-                targetValue = if (active) c.pri else Color.White.copy(alpha = 0.16f),
+                targetValue = if (active) c.pri else c.line,
                 animationSpec = tween(if (reduced) 0 else 300, easing = TsEasing.CssEase),
                 label = "dot_c"
             )
@@ -739,6 +738,7 @@ fun TsBottomBar(
     onSelect: (TsBottomTab) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val c = LocalTsColors.current
     val t = LocalTsType.current
 
     Surface(
@@ -748,8 +748,8 @@ fun TsBottomBar(
             .padding(horizontal = 24.dp, vertical = 16.dp)
             .height(64.dp),
         shape = RoundedCornerShape(32.dp),
-        color = Color(0xFF161616).copy(alpha = 0.92f),
-        border = BorderStroke(1.dp, glassBorderBrush),
+        color = c.s1,
+        border = BorderStroke(1.dp, glassBorderBrush()),
         shadowElevation = 12.dp
     ) {
         Row(
@@ -762,12 +762,12 @@ fun TsBottomBar(
             TsBottomTab.entries.forEach { tab ->
                 val isSelected = tab == selectedTab
                 val bgColor by animateColorAsState(
-                    targetValue = if (isSelected) MochyTokens.AccentCoral.copy(alpha = 0.16f) else Color.Transparent,
+                    targetValue = if (isSelected) c.glow else Color.Transparent,
                     animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
                     label = "navPillBg"
                 )
                 val contentColor by animateColorAsState(
-                    targetValue = if (isSelected) MochyTokens.AccentCoral else MochyTokens.TextSecondary,
+                    targetValue = if (isSelected) c.pri else c.on2,
                     label = "navPillContent"
                 )
                 val horizontalPad by animateDpAsState(
@@ -833,8 +833,8 @@ fun SystemRequirementCard(
         modifier = modifier
             .fillMaxWidth()
             .clip(shape)
-            .background(Color(0xFF1C1C1C).copy(alpha = 0.85f))
-            .border(1.dp, glassBorderBrush, shape)
+            .background(c.s1)
+            .border(1.dp, glassBorderBrush(), shape)
             .padding(16.dp)
     ) {
         Column(
